@@ -17,10 +17,10 @@
 
   <div class="drag-strip" onmousedown="if (event.button === 0) send({cmd:'drag_window'})"></div>
   <div class="win-controls">
-    <button class="win-btn" onclick="send({cmd:'minimize_window'})" title="Küçült">
+    <button class="win-btn" onclick="send({cmd:'minimize_window'})" data-i18n-title="win_minimize" title="Küçült">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>
     </button>
-    <button class="win-btn" onclick="send({cmd:'close_window'})" title="Kapat">
+    <button class="win-btn" onclick="send({cmd:'close_window'})" data-i18n-title="win_close" title="Kapat">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
@@ -28,16 +28,16 @@
   <!-- 1. İLK EKRAN -->
   <section class="center-screen" id="welcomeScreen">
     <div class="choice-row" id="choiceRow">
-      <button class="choice-btn primary" onclick="send({cmd:'start_device_flow'})">GitHub ile Bağlan</button>
-      <button class="choice-btn secondary" onclick="send({cmd:'choose_guest'})">Misafir Olarak Devam Et</button>
+      <button class="choice-btn primary" onclick="send({cmd:'start_device_flow'})" data-i18n="welcome_github">GitHub ile Bağlan</button>
+      <button class="choice-btn secondary" onclick="send({cmd:'choose_guest'})" data-i18n="welcome_guest">Misafir Olarak Devam Et</button>
     </div>
 
     <div class="device-panel" id="devicePanel">
-      <div style="font-size:13px; font-weight:500;">Tarayıcıda GitHub Onayı</div>
-      <div class="device-code" id="deviceCodeText" onclick="copyDeviceCode()" title="Kopyalamak için tıkla">----</div>
+      <div style="font-size:13px; font-weight:500;" data-i18n="device_title">Tarayıcıda GitHub Onayı</div>
+      <div class="device-code" id="deviceCodeText" onclick="copyDeviceCode()" data-i18n-title="device_copy_hint" title="Kopyalamak için tıkla">----</div>
       <div style="display:flex; gap:8px;">
-        <button class="btn" onclick="send({cmd:'cancel_device_flow'})">Geri</button>
-        <button class="btn btn-primary" onclick="send({cmd:'open_device_url'})">Tarayıcıyı Aç</button>
+        <button class="btn" onclick="send({cmd:'cancel_device_flow'})" data-i18n="device_back">Geri</button>
+        <button class="btn btn-primary" onclick="send({cmd:'open_device_url'})" data-i18n="device_open_browser">Tarayıcıyı Aç</button>
       </div>
     </div>
   </section>
@@ -45,8 +45,8 @@
   <!-- 2. BOŞ DURUM -->
   <section class="center-screen" id="emptyScreen">
     <div class="empty-form">
-      <input class="empty-input" id="firstProfileName" placeholder="Profil adı (ör. Turnuva CS2)" onkeydown="if (event.key === 'Enter') createFirstProfile()" />
-      <button class="empty-cta" onclick="createFirstProfile()">Şu Anki Ayarlarınla Profil Oluştur</button>
+      <input class="empty-input" id="firstProfileName" data-i18n-placeholder="empty_placeholder" placeholder="Profil adı (ör. Turnuva CS2)" onkeydown="if (event.key === 'Enter') createFirstProfile()" />
+      <button class="empty-cta" onclick="createFirstProfile()" data-i18n="empty_cta">Şu Anki Ayarlarınla Profil Oluştur</button>
     </div>
     <p class="empty-note" id="emptyNote"></p>
     <div class="empty-links" id="emptyLinks"></div>
@@ -58,16 +58,16 @@
       <div class="hub-list" id="hubList"></div>
 
       <div class="hub-actions">
-        <button class="btn btn-primary" id="hubNewBtn" onclick="openCreateOverlay()">+ Yeni Profil</button>
-        <button class="btn btn-quiet" id="rollbackBtn" style="display:none" onclick="send({cmd:'rollback'})">Geri Al</button>
+        <button class="btn btn-primary" id="hubNewBtn" onclick="openCreateOverlay()" data-i18n="hub_new_profile">+ Yeni Profil</button>
+        <button class="btn btn-quiet" id="rollbackBtn" style="display:none" onclick="send({cmd:'rollback'})" data-i18n="hub_rollback">Geri Al</button>
       </div>
       <div class="hub-limit" id="hubLimit">0 / 9</div>
     </div>
 
     <div class="corner-bar">
-      <button class="text-link" id="cornerGhBtn" onclick="openOverlay('githubOverlay')">GitHub Bağla</button>
+      <button class="text-link" id="cornerGhBtn" onclick="openOverlay('githubOverlay')" data-i18n="hub_connect_github">GitHub Bağla</button>
       <div class="corner-right">
-        <button class="text-link" onclick="openSettingsOverlay()">Ayarlar</button>
+        <button class="text-link" onclick="openSettingsOverlay()" data-i18n="hub_settings">Ayarlar</button>
       </div>
     </div>
   </section>
@@ -76,7 +76,7 @@
   <section class="detail-screen" id="detailScreen">
     <div class="detail-head">
       <div class="detail-left">
-        <button class="back-btn" onclick="goHub()" title="Profillere Dön">
+        <button class="back-btn" onclick="goHub()" data-i18n-title="detail_back" title="Profillere Dön">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
@@ -88,7 +88,13 @@
       </div>
 
       <div class="detail-actions">
-        <button class="btn btn-quiet" onclick="openDeleteOverlay()">Sil</button>
+        <button class="back-btn" onclick="send({cmd:'refresh_system'})" data-i18n-title="detail_refresh" title="Sistem Ayarlarını Yenile">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+            <polyline points="21 3 21 9 15 9"/>
+          </svg>
+        </button>
+        <button class="btn btn-quiet" onclick="openDeleteOverlay()" data-i18n="detail_delete">Sil</button>
       </div>
     </div>
 
@@ -97,7 +103,7 @@
       <div class="bus-bottom" id="busBottom">
         <svg class="bus-svg" id="busSvg"></svg>
         <div class="bus-apply-wrap">
-          <button class="btn btn-primary" id="applyBtn" onclick="applyDetailProfile()">Uygula</button>
+          <button class="btn btn-primary" id="applyBtn" onclick="applyDetailProfile()" data-i18n="detail_apply">Uygula</button>
         </div>
       </div>
     </div>
@@ -108,7 +114,7 @@
         <button class="filter-tab" id="tabAll" onclick="setDetailTab('all')">Tümü (0)</button>
         <button class="filter-tab" id="tabGames" onclick="setDetailTab('games')">Oyunlar (0)</button>
       </div>
-      <input class="search" id="searchInput" placeholder="Filtrele..." oninput="renderDetail()" />
+      <input class="search" id="searchInput" data-i18n-placeholder="detail_search_placeholder" placeholder="Filtrele..." oninput="renderDetail()" />
     </div>
 
     <div class="diff-list" id="diffList"></div>
@@ -117,25 +123,25 @@
   <!-- OVERLAY: YENİ PROFİL -->
   <div class="overlay" id="createOverlay">
     <div class="overlay-inner" style="max-width:380px;">
-      <div class="overlay-title">Yeni Profil Yakala</div>
-      <div class="overlay-sub">Mevcut Windows, Servis, Oyun CFG ve NVIDIA ayarları kaydedilir.</div>
+      <div class="overlay-title" data-i18n="create_title">Yeni Profil Yakala</div>
+      <div class="overlay-sub" data-i18n="create_sub">Mevcut Windows, Servis, Oyun CFG ve NVIDIA ayarları kaydedilir.</div>
       <div class="field">
-        <label>Profil Adı</label>
-        <input class="input" id="cName" placeholder="Örn: Turnuva CS2" onkeydown="if (event.key === 'Enter') confirmCreate()" />
+        <label data-i18n="create_name_label">Profil Adı</label>
+        <input class="input" id="cName" data-i18n-placeholder="create_name_placeholder" placeholder="Örn: Turnuva CS2" onkeydown="if (event.key === 'Enter') confirmCreate()" />
       </div>
       <div class="row-2">
         <div class="field">
-          <label>DPI (opsiyonel)</label>
+          <label data-i18n="create_dpi_label">DPI (opsiyonel)</label>
           <input class="input" id="cDpi" placeholder="400" />
         </div>
         <div class="field">
-          <label>Polling Hz</label>
+          <label data-i18n="create_hz_label">Polling Hz</label>
           <input class="input" id="cHz" placeholder="1000" />
         </div>
       </div>
       <div class="overlay-actions">
-        <button class="btn" onclick="closeOverlays()">İptal</button>
-        <button class="btn btn-primary" onclick="confirmCreate()">Oluştur</button>
+        <button class="btn" onclick="closeOverlays()" data-i18n="btn_cancel">İptal</button>
+        <button class="btn btn-primary" onclick="confirmCreate()" data-i18n="btn_create">Oluştur</button>
       </div>
     </div>
   </div>
@@ -144,10 +150,10 @@
   <div class="overlay" id="deleteOverlay">
     <div class="overlay-inner" style="max-width:360px; text-align:center; align-items:center;">
       <div class="overlay-title" id="deleteTitle">Profili sil?</div>
-      <div class="overlay-sub" style="margin-top:0;">Bu işlem seçili profili yerel depodan kaldırır.</div>
+      <div class="overlay-sub" style="margin-top:0;" data-i18n="delete_sub">Bu işlem seçili profili yerel depodan kaldırır.</div>
       <div class="overlay-actions" style="justify-content:center; margin-top:8px;">
-        <button class="btn" onclick="closeOverlays()">İptal</button>
-        <button class="btn btn-primary" onclick="confirmDelete()">Evet, Sil</button>
+        <button class="btn" onclick="closeOverlays()" data-i18n="btn_cancel">İptal</button>
+        <button class="btn btn-primary" onclick="confirmDelete()" data-i18n="delete_confirm">Evet, Sil</button>
       </div>
     </div>
   </div>
@@ -155,7 +161,7 @@
   <!-- OVERLAY: GITHUB -->
   <div class="overlay" id="githubOverlay">
     <div class="overlay-inner" style="max-width:440px;">
-      <div class="overlay-title">GitHub</div>
+      <div class="overlay-title" data-i18n="gh_title">GitHub</div>
       <div id="ghOverlayAccount"></div>
     </div>
   </div>
@@ -163,48 +169,54 @@
   <!-- OVERLAY: AYARLAR -->
   <div class="overlay" id="settingsOverlay">
     <div class="overlay-inner" style="max-width:500px;">
-      <div class="overlay-title">Ayarlar</div>
+      <div class="overlay-title" data-i18n="settings_title">Ayarlar</div>
+      <div class="field">
+        <label data-i18n="settings_lang_label">Dil / Language</label>
+        <select class="input" id="langSelect" onchange="saveLanguage()"></select>
+      </div>
+      <div class="divider"></div>
       <div class="field" id="steamSettingsField">
-        <label>Steam Hesabı (CS2 vb. userdata oyunları)</label>
+        <label data-i18n="settings_steam_label">Steam Hesabı (CS2 vb. userdata oyunları)</label>
         <select class="input" id="steamUserSelect" onchange="saveSteamUser()"></select>
         <div class="setting-toggle-row">
-          <span class="setting-toggle-text">Uygularken bu PC'deki tüm Steam hesaplarına yaz (main + smurf)</span>
+          <span class="setting-toggle-text" data-i18n="settings_steam_all_text">Uygularken bu PC'deki tüm Steam hesaplarına yaz (main + smurf)</span>
           <button class="toggle-pill" id="applyAllSteamBtn" onclick="toggleApplyAllSteamUsers()">Kapalı</button>
         </div>
       </div>
       <div class="divider" id="steamSettingsDivider"></div>
       <div class="field">
-        <label>Yerel Depo / USB Klasörü (boş = %APPDATA%)</label>
+        <label data-i18n="settings_vault_label">Yerel Depo / USB Klasörü (boş = %APPDATA%)</label>
         <div style="display:flex; gap:6px;">
           <input class="input" id="vaultPathInput" style="flex:1" placeholder="E:\MuscleMemoryVault" />
-          <button class="btn btn-primary" onclick="saveVaultPath()">Kaydet</button>
-          <button class="btn" onclick="send({cmd:'open_vault_dir'})">Aç</button>
+          <button class="btn btn-primary" onclick="saveVaultPath()" data-i18n="btn_save">Kaydet</button>
+          <button class="btn" onclick="send({cmd:'open_vault_dir'})" data-i18n="btn_open">Aç</button>
         </div>
       </div>
       <div class="divider"></div>
       <div class="field">
-        <label>Özel Oyun Ekle (CS2, Rust, Valorant, Apex, Tarkov otomatik)</label>
+        <label data-i18n="settings_custom_game_label">Özel Oyun Ekle (CS2, Rust, Valorant, Apex, Tarkov otomatik)</label>
         <div style="display:flex; gap:6px;">
-          <input class="input" id="cgName" style="width:130px" placeholder="Oyun Adı" />
-          <input class="input" id="cgPath" style="flex:1" placeholder="Klasör veya dosya yolu" />
-          <button class="btn btn-primary" onclick="addCustomGame()">Ekle</button>
+          <input class="input" id="cgName" style="width:130px" data-i18n-placeholder="settings_custom_game_name" placeholder="Oyun Adı" />
+          <input class="input" id="cgPath" style="flex:1" data-i18n-placeholder="settings_custom_game_path" placeholder="Klasör veya dosya yolu" />
+          <button class="btn btn-primary" onclick="addCustomGame()" data-i18n="btn_add">Ekle</button>
         </div>
       </div>
       <div class="custom-games-list" id="customGamesList"></div>
       <div class="overlay-actions" style="justify-content:space-between;">
-        <button class="btn btn-quiet" onclick="send({cmd:'open_logs_dir'})">Loglar</button>
-        <button class="btn" onclick="closeOverlays()">Kapat</button>
+        <button class="btn btn-quiet" onclick="send({cmd:'open_logs_dir'})" data-i18n="btn_logs">Loglar</button>
+        <button class="btn" onclick="closeOverlays()" data-i18n="btn_close">Kapat</button>
       </div>
     </div>
   </div>
 
-  <button class="repo-footer-link" id="repoFooterLink" style="display:none" onclick="send({cmd:'open_app_repo'})" title="Profil Deposunu GitHub'da Aç"></button>
+  <button class="repo-footer-link" id="repoFooterLink" style="display:none" onclick="send({cmd:'open_app_repo'})" data-i18n-title="repo_footer_title" title="Profil Deposunu GitHub'da Aç"></button>
   <div class="toast" id="toast"></div>
   <div class="progress-track" id="progressTrack">
     <div class="progress-bar"></div>
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -224,4 +224,289 @@ mod e2e_tests {
 
         println!("\n>>> TÜM UÇTAN UCA SYNC & RESTORE DOĞRULAMALARI BAŞARILI <<<\n");
     }
+
+    /// Resmi Windows 11 Ayarları (UI Automation) + Canlı NVIDIA NVAPI DRS yazma/geri okuma doğrulaması.
+    /// Çalıştırmak için: `cargo test e2e_uia_and_nvidia_verify -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn e2e_uia_and_nvidia_verify() {
+        use std::process::Command;
+
+        fn read_uia_value(uri: &str, automation_id: &str) -> String {
+            let ps = format!(
+                r#"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+Start-Process '{uri}'
+Start-Sleep -Milliseconds 1800
+$root = [System.Windows.Automation.AutomationElement]::RootElement
+$wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+foreach ($w in $wins) {{
+    try {{
+        if ($w.Current.Name -like '*Ayarlar*' -or $w.Current.Name -like '*Settings*') {{
+            $cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, '{automation_id}')
+            $el = $w.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+            if ($el) {{
+                $pat = $null
+                if ($el.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$pat)) {{
+                    Write-Output $pat.Current.ToggleState
+                    break
+                }} elseif ($el.TryGetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern, [ref]$pat)) {{
+                    Write-Output ([int]$pat.Current.Value)
+                    break
+                }}
+            }}
+        }}
+    }} catch {{}}
+}}
+Get-Process -Name 'SystemSettings' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+"#
+            );
+            let out = Command::new("powershell")
+                .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps])
+                .output()
+                .expect("PowerShell UIA çalıştırılamadı");
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        }
+
+        println!("\n=== [1/2] RESMİ WINDOWS 11 AYARLARI UIA ÇAPRAZ DOĞRULAMA ===");
+        let orig = win_settings::capture_current_system(
+            "UIA-Orig",
+            "",
+            ModuleSelection::default(),
+            None,
+            &[],
+            &[],
+            None,
+        )
+        .expect("Sistem yakalanabilmeli");
+
+        let orig_wheel = orig.mouse.as_ref().unwrap().wheel_scroll_lines;
+        let orig_gm = orig.power.as_ref().unwrap().game_mode_enabled;
+
+        // 1. Önce resmi Windows Ayarları UIA değerlerini oku ve bizimkiyle eşleştir
+        let ui_wheel_before = read_uia_value(
+            "ms-settings:mousetouchpad",
+            "SystemSettings_Input_Mouse_SetScrollLines_Slider",
+        );
+        let ui_gm_before = read_uia_value(
+            "ms-settings:gaming-gamemode",
+            "SystemSettings_Gaming_GameMode_Toggle_ToggleSwitch",
+        );
+        assert_eq!(ui_wheel_before, orig_wheel.to_string(), "Önceki Fare Tekerlek UIA uyuşmadı");
+        assert_eq!(
+            ui_gm_before,
+            if orig_gm { "On" } else { "Off" },
+            "Önceki Oyun Modu UIA uyuşmadı"
+        );
+        println!("OK [ÖNCE]: Resmi Windows UI -> Tekerlek={ui_wheel_before}, Oyun Modu={ui_gm_before}");
+
+        // 2. Muscle Memory ile değiştir
+        let test_wheel = if orig_wheel == 3 { 5 } else { 3 };
+        let test_gm = !orig_gm;
+        let mut modified = orig.clone();
+        modified.mouse.as_mut().unwrap().wheel_scroll_lines = test_wheel;
+        modified.power.as_mut().unwrap().game_mode_enabled = test_gm;
+
+        let only_mouse_power = ModuleSelection {
+            mouse: true,
+            power: true,
+            keyboard: false,
+            display: false,
+            gaming_latency: false,
+            visual_focus: false,
+            audio: false,
+            network: false,
+            services: false,
+            game_configs: false,
+            nvidia: false,
+            startup: false,
+        };
+        let errs = win_settings::apply_profile(&modified, only_mouse_power, None, false);
+        assert!(errs.is_empty(), "Uygulama hatası: {errs:?}");
+
+        // 3. Resmi Windows Ayarları'nda UIA ile değiştiğini kanıtla
+        let ui_wheel_after = read_uia_value(
+            "ms-settings:mousetouchpad",
+            "SystemSettings_Input_Mouse_SetScrollLines_Slider",
+        );
+        let ui_gm_after = read_uia_value(
+            "ms-settings:gaming-gamemode",
+            "SystemSettings_Gaming_GameMode_Toggle_ToggleSwitch",
+        );
+        assert_eq!(ui_wheel_after, test_wheel.to_string(), "Değiştirilen Fare Tekerlek resmi UI'da görünmedi");
+        assert_eq!(
+            ui_gm_after,
+            if test_gm { "On" } else { "Off" },
+            "Değiştirilen Oyun Modu resmi UI'da görünmedi"
+        );
+        println!("OK [DEĞİŞTİRİLDİ]: Resmi Windows UI -> Tekerlek={ui_wheel_after}, Oyun Modu={ui_gm_after}");
+
+        // 4. Orijinal yedeği geri yükle ve resmi UI'da eski haline döndüğünü kanıtla
+        let restore_errs = win_settings::apply_profile(&orig, only_mouse_power, None, false);
+        assert!(restore_errs.is_empty(), "Geri yükleme hatası: {restore_errs:?}");
+
+        let ui_wheel_restored = read_uia_value(
+            "ms-settings:mousetouchpad",
+            "SystemSettings_Input_Mouse_SetScrollLines_Slider",
+        );
+        let ui_gm_restored = read_uia_value(
+            "ms-settings:gaming-gamemode",
+            "SystemSettings_Gaming_GameMode_Toggle_ToggleSwitch",
+        );
+        assert_eq!(ui_wheel_restored, orig_wheel.to_string());
+        assert_eq!(ui_gm_restored, if orig_gm { "On" } else { "Off" });
+        println!("OK [GERİ YÜKLENDİ]: Resmi Windows UI -> Tekerlek={ui_wheel_restored}, Oyun Modu={ui_gm_restored}");
+
+        println!("\n=== [2/2] CANLI NVIDIA NVAPI DRS YAZMA -> GERİ OKUMA -> GERİ YÜKLEME ===");
+        if let Some(orig_nv) = orig.nvidia.clone() {
+            const THREADED_OPT_ID: u32 = 0x20C1_221E;
+            let orig_entry = orig_nv
+                .drs_entries
+                .iter()
+                .find(|e| e.setting_id == THREADED_OPT_ID)
+                .cloned()
+                .expect("Threaded Optimization girişi bulunmalı");
+
+            let test_val: u32 = if orig_entry.is_user_defined && orig_entry.value == 1 {
+                2
+            } else {
+                1
+            };
+
+            let mut mod_nv = orig_nv.clone();
+            if let Some(e) = mod_nv
+                .drs_entries
+                .iter_mut()
+                .find(|e| e.setting_id == THREADED_OPT_ID)
+            {
+                e.value = test_val;
+                e.is_user_defined = true;
+            }
+
+            // NVIDIA DRS veritabanına yaz
+            win_settings::nvidia::apply_nvidia_settings(&mod_nv)
+                .expect("NVIDIA DRS yazma başarılı olmalı");
+
+            // Yepyeni bir NVAPI oturumuyla geri oku ve sürücüde gerçekten değiştiğini kanıtla
+            let after_nv = win_settings::nvidia::read_nvidia_settings()
+                .expect("NVAPI okuma")
+                .expect("NVIDIA GPU bulunmalı");
+            let after_entry = after_nv
+                .drs_entries
+                .iter()
+                .find(|e| e.setting_id == THREADED_OPT_ID)
+                .unwrap();
+            assert!(after_entry.is_user_defined, "NVAPI DRS user-defined olarak kaydedilmemiş!");
+            assert_eq!(after_entry.value, test_val, "NVAPI DRS değeri sürücüde değişmemiş!");
+            println!(
+                "OK [NVIDIA DEĞİŞTİRİLDİ]: Threaded Optimization {:?} (user={}) -> {} (user=true)",
+                orig_entry.value, orig_entry.is_user_defined, after_entry.value
+            );
+
+            // Orijinal NVIDIA DRS durumunu geri yükle ve doğrula
+            win_settings::nvidia::apply_nvidia_settings(&orig_nv)
+                .expect("NVIDIA DRS geri yükleme başarılı olmalı");
+            let restored_nv = win_settings::nvidia::read_nvidia_settings()
+                .expect("NVAPI okuma")
+                .expect("NVIDIA GPU bulunmalı");
+            let restored_entry = restored_nv
+                .drs_entries
+                .iter()
+                .find(|e| e.setting_id == THREADED_OPT_ID)
+                .unwrap();
+            assert_eq!(restored_entry.is_user_defined, orig_entry.is_user_defined);
+            if orig_entry.is_user_defined {
+                assert_eq!(restored_entry.value, orig_entry.value);
+            }
+            println!(
+                "OK [NVIDIA GERİ YÜKLENDİ]: Threaded Optimization eski durumuna döndü (val={}, user={})",
+                restored_entry.value, restored_entry.is_user_defined
+            );
+        } else {
+            println!("ATLANDI: Bu sistemde NVIDIA GPU algılanmadı.");
+        }
+
+        println!("\n>>> RESMİ WINDOWS UIA + CANLI NVIDIA NVAPI DRS DOĞRULAMASI BAŞARILI <<<\n");
+    }
+
+    /// Yönetici (UAC) yetkisiyle canlı Windows Servis (`MapsBroker`) değiştirme -> `sc qc` doğrulama -> geri yükleme testi.
+    /// Çalıştırmak için (Admin): `cargo test e2e_admin_service_verify -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn e2e_admin_service_verify() {
+        use crate::models::ServiceStartType;
+        use std::process::Command;
+
+        assert!(
+            win_settings::admin::is_elevated(),
+            "Bu test Yönetici (UAC) yetkisiyle çalıştırılmalıdır."
+        );
+
+        let orig = win_settings::services::read_services_settings().expect("Servisler okunabilmeli");
+        let orig_maps = orig
+            .entries
+            .iter()
+            .find(|e| e.name.eq_ignore_ascii_case("MapsBroker"))
+            .cloned()
+            .expect("MapsBroker servisi bulunmalı");
+
+        let test_type = if orig_maps.start_type == ServiceStartType::Disabled {
+            ServiceStartType::Manual
+        } else {
+            ServiceStartType::Disabled
+        };
+
+        let mut modified = orig.clone();
+        if let Some(e) = modified
+            .entries
+            .iter_mut()
+            .find(|e| e.name.eq_ignore_ascii_case("MapsBroker"))
+        {
+            e.start_type = test_type;
+        }
+
+        // 1. Değiştir
+        win_settings::services::apply_services_settings(&modified)
+            .expect("MapsBroker değiştirilebilmeli");
+
+        // 2. Hem bizim okuyucudan hem resmi `sc qc` çıktısından doğrula
+        let after = win_settings::services::read_services_settings().unwrap();
+        let after_maps = after
+            .entries
+            .iter()
+            .find(|e| e.name.eq_ignore_ascii_case("MapsBroker"))
+            .unwrap();
+        assert_eq!(after_maps.start_type, test_type);
+
+        let sc_after = Command::new("sc").args(["qc", "MapsBroker"]).output().unwrap();
+        let sc_after_txt = String::from_utf8_lossy(&sc_after.stdout);
+        let expected_sc_token = match test_type {
+            ServiceStartType::Disabled => "DISABLED",
+            ServiceStartType::Manual => "DEMAND_START",
+            ServiceStartType::Automatic | ServiceStartType::AutomaticDelayed => "AUTO_START",
+        };
+        assert!(
+            sc_after_txt.contains(expected_sc_token),
+            "sc qc beklenen durumu göstermedi ({expected_sc_token}): {sc_after_txt}"
+        );
+        println!(
+            "OK [DEĞİŞTİRİLDİ]: MapsBroker {:?} -> {:?} (sc qc: {expected_sc_token})",
+            orig_maps.start_type, after_maps.start_type
+        );
+
+        // 3. Orijinal durumuna geri yükle ve doğrula
+        win_settings::services::apply_services_settings(&orig)
+            .expect("MapsBroker eski haline dönebilmeli");
+        let restored = win_settings::services::read_services_settings().unwrap();
+        let restored_maps = restored
+            .entries
+            .iter()
+            .find(|e| e.name.eq_ignore_ascii_case("MapsBroker"))
+            .unwrap();
+        assert_eq!(restored_maps.start_type, orig_maps.start_type);
+        println!(
+            "OK [GERİ YÜKLENDİ]: MapsBroker eski durumuna döndü ({:?})",
+            restored_maps.start_type
+        );
+    }
 }

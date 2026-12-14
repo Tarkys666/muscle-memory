@@ -8,6 +8,8 @@ use wry::{WebView, WebViewBuilder};
 
 const INDEX_HTML: &[u8] = include_bytes!("../assets/index.html");
 const STYLES_CSS: &[u8] = include_bytes!("../assets/styles.css");
+const I18N_JSON: &[u8] = include_bytes!("../assets/i18n.json");
+const I18N_JS: &[u8] = include_bytes!("../assets/i18n.js");
 const APP_JS: &[u8] = include_bytes!("../assets/app.js");
 const BG_LINDEN_PNG: &[u8] = include_bytes!("../assets/bg_linden.png");
 const APP_LOGO_PNG: &[u8] = include_bytes!("../assets/logo.png");
@@ -74,6 +76,13 @@ pub fn run() -> Result<(), Box<dyn std::error::Error>> {
             let path = request.uri().path();
             let (body, mime) = if path.ends_with("styles.css") {
                 (STYLES_CSS.to_vec(), "text/css; charset=utf-8")
+            } else if path.ends_with("i18n.js") {
+                let mut combined = Vec::with_capacity(I18N_JSON.len() + I18N_JS.len() + 32);
+                combined.extend_from_slice(b"const I18N_DICT = ");
+                combined.extend_from_slice(I18N_JSON);
+                combined.extend_from_slice(b";\n");
+                combined.extend_from_slice(I18N_JS);
+                (combined, "application/javascript; charset=utf-8")
             } else if path.ends_with("app.js") {
                 (APP_JS.to_vec(), "application/javascript; charset=utf-8")
             } else if path.ends_with("bg_linden.png") {

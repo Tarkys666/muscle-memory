@@ -1,16 +1,16 @@
 const MODULE_DEFS = [
-  { key: "mouse", label: "Fare" },
-  { key: "keyboard", label: "Klavye" },
-  { key: "display", label: "Ekran" },
-  { key: "power", label: "Güç" },
-  { key: "gaming_latency", label: "Gecikme" },
-  { key: "visual_focus", label: "Görsel" },
-  { key: "audio", label: "Ses" },
-  { key: "network", label: "Ağ" },
-  { key: "services", label: "Servisler" },
-  { key: "game_configs", label: "Oyun CFG" },
-  { key: "nvidia", label: "NVIDIA" },
-  { key: "startup", label: "Başlangıç" },
+  { key: "mouse", i18n: "mod_mouse" },
+  { key: "keyboard", i18n: "mod_keyboard" },
+  { key: "display", i18n: "mod_display" },
+  { key: "power", i18n: "mod_power" },
+  { key: "gaming_latency", i18n: "mod_gaming_latency" },
+  { key: "visual_focus", i18n: "mod_visual_focus" },
+  { key: "audio", i18n: "mod_audio" },
+  { key: "network", i18n: "mod_network" },
+  { key: "services", i18n: "mod_services" },
+  { key: "game_configs", i18n: "mod_game_configs" },
+  { key: "nvidia", i18n: "mod_nvidia" },
+  { key: "startup", i18n: "mod_startup" },
 ];
 
 const MODULE_LABEL_TO_KEY = {
@@ -32,6 +32,7 @@ const LOADING_CMDS = new Set([
   "create_profile",
   "apply_profile",
   "rollback",
+  "refresh_system",
   "delete_profile",
   "toggle_visibility",
   "login_pat",
@@ -93,6 +94,7 @@ window.__onProgress = setProgress;
 window.__onToast = showToast;
 window.__onState = function(next) {
   state = next;
+  setActiveLang(state.language);
   if (state.profiles.length === 0) {
     if (activeView === "detail") activeView = "hub";
     activeIdx = 0;
@@ -143,11 +145,11 @@ function render() {
     const note = document.getElementById("emptyNote");
     const links = document.getElementById("emptyLinks");
     if (state.has_token) {
-      note.textContent = "GitHub hesabında henüz kayıtlı profil bulunamadı. Oluşturduğun profil otomatik olarak depona yedeklenir ve başka PC'de giriş yaptığında kendiliğinden iner.";
+      note.textContent = t("empty_note_github");
       links.innerHTML = "";
     } else {
-      note.textContent = "Misafir modunda bu bilgisayarda kayıtlı profil bulunamadı. Ayarların yalnızca yerel klasörde saklanır; USB ile taşıyabilir veya istediğin zaman GitHub bağlayabilirsin.";
-      links.innerHTML = `<button class="text-link" onclick="send({cmd:'show_welcome'})">GitHub ile bağlan</button>`;
+      note.textContent = t("empty_note_guest");
+      links.innerHTML = `<button class="text-link" onclick="send({cmd:'show_welcome'})">${escapeHtml(t("empty_connect_github"))}</button>`;
     }
     renderGitHubOverlay();
     return;
@@ -184,15 +186,15 @@ function renderHub() {
   const ghBtn = document.getElementById("cornerGhBtn");
   ghBtn.textContent = state.has_token && state.github_username
     ? `@${state.github_username} · ${state.github_repo_private ? "Private" : "Public"}`
-    : "GitHub Bağla";
+    : t("hub_connect_github");
 
   list.innerHTML = state.profiles.map((p, idx) => {
-    const meta = p.diff_count > 0 ? `${p.diff_count} fark` : "aynı";
+    const meta = p.diff_count > 0 ? t("hub_diff_count", { n: p.diff_count }) : t("hub_same");
     return `
       <div class="hub-row">
         <button class="hub-name-btn" onclick="openDetail(${idx})">
           <span class="hub-name">${escapeHtml(p.name)}</span>
-          <span class="hub-meta">${meta}</span>
+          <span class="hub-meta">${escapeHtml(meta)}</span>
         </button>
       </div>
     `;
@@ -225,14 +227,14 @@ function renderDetail() {
   if (!p) { goHub(); return; }
 
   document.getElementById("activeTitle").textContent = p.name;
-  document.getElementById("activeSub").textContent = p.subtitle || "Windows, Servis, Oyun CFG ve NVIDIA";
+  document.getElementById("activeSub").textContent = p.subtitle || t("detail_default_sub");
 
   const chips = document.getElementById("moduleChips");
   const anySelected = MODULE_DEFS.some(m => p.available[m.key] && selection[m.key]);
   chips.innerHTML = MODULE_DEFS.map(m => {
     const avail = !!p.available[m.key];
     const on = avail && !!selection[m.key];
-    return `<button class="chip ${on ? "on" : ""} ${!avail ? "disabled" : ""}" data-mod="${m.key}" ${!avail ? "disabled" : ""} onclick="toggleMod('${m.key}')">${m.label}</button>`;
+    return `<button class="chip ${on ? "on" : ""} ${!avail ? "disabled" : ""}" data-mod="${m.key}" ${!avail ? "disabled" : ""} onclick="toggleMod('${m.key}')">${escapeHtml(t(m.i18n))}</button>`;
   }).join("");
 
   const q = document.getElementById("searchInput").value.trim().toLowerCase();
@@ -240,16 +242,16 @@ function renderDetail() {
   const changedCount = visible.filter(d => d.changed).length;
   const games = p.games || [];
 
-  document.getElementById("tabChanged").textContent = `Farklar (${changedCount})`;
-  document.getElementById("tabAll").textContent = `Tümü (${visible.length})`;
-  document.getElementById("tabGames").textContent = `Oyunlar (${games.length})`;
+  document.getElementById("tabChanged").textContent = t("detail_tab_changed", { n: changedCount });
+  document.getElementById("tabAll").textContent = t("detail_tab_all", { n: visible.length });
+  document.getElementById("tabGames").textContent = t("detail_tab_games", { n: games.length });
   document.getElementById("tabChanged").classList.toggle("active", detailTab === "changed");
   document.getElementById("tabAll").classList.toggle("active", detailTab === "all");
   document.getElementById("tabGames").classList.toggle("active", detailTab === "games");
 
   const applyBtn = document.getElementById("applyBtn");
   applyBtn.disabled = !anySelected;
-  applyBtn.textContent = changedCount > 0 ? `Uygula (${changedCount})` : "Uygula";
+  applyBtn.textContent = changedCount > 0 ? t("detail_apply_n", { n: changedCount }) : t("detail_apply");
 
   requestAnimationFrame(() => drawBusLines(p));
 
@@ -261,24 +263,24 @@ function renderDetail() {
       g.file_names.some(f => f.toLowerCase().includes(q))
     );
     if (filteredGames.length === 0) {
-      list.innerHTML = `<div style="padding:36px; text-align:center; color:var(--faint); font-size:12px;">Bu profilde yedeklenmiş oyun bulunamadı.</div>`;
+      list.innerHTML = `<div style="padding:36px; text-align:center; color:var(--faint); font-size:12px;">${escapeHtml(t("detail_no_games"))}</div>`;
       return;
     }
     list.innerHTML = filteredGames.map(g => {
       const filesStr = g.file_names.slice(0, 5).join(", ") + (g.file_names.length > 5 ? "…" : "");
-      const statusStr = g.diff_files > 0 ? `${g.diff_files} farklı` : "aynı";
+      const statusStr = g.diff_files > 0 ? t("detail_game_diff", { n: g.diff_files }) : t("hub_same");
       const origIdx = games.indexOf(g);
       const openBtn = g.resolved_path
-        ? `<button class="btn btn-quiet" onclick="openGameDirByIdx(${origIdx})">Klasör</button>`
+        ? `<button class="btn btn-quiet" onclick="openGameDirByIdx(${origIdx})">${escapeHtml(t("detail_open_folder"))}</button>`
         : "";
       return `
         <div class="game-row">
           <div class="game-info">
             <div class="game-name">${escapeHtml(g.display_name)}</div>
-            <div class="game-files">${g.file_count} dosya · ${escapeHtml(filesStr)}</div>
+            <div class="game-files">${escapeHtml(t("detail_game_files", { n: g.file_count }))} · ${escapeHtml(filesStr)}</div>
           </div>
           <div class="game-actions">
-            <span class="diff-val"><span class="${g.diff_files > 0 ? "val-new" : "val-same"}">${statusStr}</span></span>
+            <span class="diff-val"><span class="${g.diff_files > 0 ? "val-new" : "val-same"}">${escapeHtml(statusStr)}</span></span>
             ${openBtn}
           </div>
         </div>
@@ -289,21 +291,26 @@ function renderDetail() {
 
   const rows = visible
     .filter(d => detailTab !== "changed" || d.changed)
-    .filter(d => !q || d.module.toLowerCase().includes(q) || d.field.toLowerCase().includes(q));
+    .filter(d => {
+      if (!q) return true;
+      const modLoc = translateModuleName(d.module).toLowerCase();
+      return modLoc.includes(q) || d.module.toLowerCase().includes(q) || d.field.toLowerCase().includes(q);
+    });
 
   if (rows.length === 0) {
-    list.innerHTML = `<div style="padding:36px; text-align:center; color:var(--faint); font-size:12px;">${detailTab === "changed" && changedCount === 0 ? "Sistem bu profille aynı." : "Eşleşen ayar yok."}</div>`;
+    const msg = detailTab === "changed" && changedCount === 0 ? t("detail_same_system") : t("detail_no_match");
+    list.innerHTML = `<div style="padding:36px; text-align:center; color:var(--faint); font-size:12px;">${escapeHtml(msg)}</div>`;
     return;
   }
 
   list.innerHTML = rows.map(r => `
     <div class="diff-row">
-      <span class="diff-cat">${escapeHtml(r.module)}</span>
+      <span class="diff-cat">${escapeHtml(translateModuleName(r.module))}</span>
       <span class="diff-field">${escapeHtml(r.field)}</span>
       <div class="diff-val">
-        <span class="val-old">${escapeHtml(r.current)}</span>
+        <span class="val-old">${escapeHtml(translateDiffValue(r.current))}</span>
         <span class="val-old">→</span>
-        <span class="${r.changed ? "val-new" : "val-same"}">${escapeHtml(r.target)}</span>
+        <span class="${r.changed ? "val-new" : "val-same"}">${escapeHtml(translateDiffValue(r.target))}</span>
       </div>
     </div>
   `).join("");
@@ -368,7 +375,7 @@ function createFirstProfile() {
 
 function openCreateOverlay() {
   if (state.profiles.length >= MAX_PROFILES) {
-    showToast("En fazla 9 profil oluşturulabilir.");
+    showToast(t("toast_max_profiles"));
     return;
   }
   document.getElementById("cName").value = "";
@@ -388,7 +395,7 @@ function confirmCreate() {
 
 function openDeleteOverlay() {
   const p = state.profiles[activeIdx];
-  document.getElementById("deleteTitle").textContent = `'${p.name}' silinsin mi?`;
+  document.getElementById("deleteTitle").textContent = t("delete_title", { name: p.name });
   openOverlay("deleteOverlay");
 }
 
@@ -408,29 +415,29 @@ function renderGitHubOverlay() {
   if (!state) return;
   if (state.has_token && state.github_username) {
     const visBadge = state.github_repo_private ? "Private" : "Public";
-    const visAction = state.github_repo_private ? "Public Yap" : "Private Yap";
+    const visAction = state.github_repo_private ? t("gh_make_public") : t("gh_make_private");
     el.innerHTML = `
       <div class="gh-repo-row">
         <span class="gh-repo-name">${escapeHtml(state.github_username)}/${escapeHtml(state.github_repo_name)}</span>
         <span class="gh-repo-badge">${visBadge}</span>
       </div>
       <div class="overlay-actions" style="justify-content:space-between; margin-top:12px;">
-        <button class="btn btn-quiet" onclick="send({cmd:'logout_github'})">Çıkış</button>
+        <button class="btn btn-quiet" onclick="send({cmd:'logout_github'})">${escapeHtml(t("gh_logout"))}</button>
         <div style="display:flex; gap:8px;">
-          <button class="btn" onclick="send({cmd:'toggle_visibility'})">${visAction}</button>
-          <button class="btn btn-primary" onclick="closeOverlays()">Kapat</button>
+          <button class="btn" onclick="send({cmd:'toggle_visibility'})">${escapeHtml(visAction)}</button>
+          <button class="btn btn-primary" onclick="closeOverlays()">${escapeHtml(t("btn_close"))}</button>
         </div>
       </div>
     `;
   } else {
     el.innerHTML = `
       <div style="display:flex; gap:8px;">
-        <button class="btn btn-primary" onclick="closeOverlays(); send({cmd:'start_device_flow'})">GitHub ile Bağlan</button>
-        <input class="input" id="patInput" type="password" style="flex:1" placeholder="veya Token (ghp_...)" />
-        <button class="btn" onclick="loginPat()">Gir</button>
+        <button class="btn btn-primary" onclick="closeOverlays(); send({cmd:'start_device_flow'})">${escapeHtml(t("welcome_github"))}</button>
+        <input class="input" id="patInput" type="password" style="flex:1" placeholder="${escapeHtml(t("gh_pat_placeholder"))}" />
+        <button class="btn" onclick="loginPat()">${escapeHtml(t("gh_login"))}</button>
       </div>
       <div class="overlay-actions" style="margin-top:12px;">
-        <button class="btn" onclick="closeOverlays()">Kapat</button>
+        <button class="btn" onclick="closeOverlays()">${escapeHtml(t("btn_close"))}</button>
       </div>
     `;
   }
@@ -452,6 +459,15 @@ function openSettingsOverlay() {
 
 function renderSettingsOverlay() {
   if (!state) return;
+
+  const langSel = document.getElementById("langSelect");
+  if (langSel) {
+    langSel.innerHTML = I18N_LANGUAGES.map(l =>
+      `<option value="${escapeHtml(l.code)}">${escapeHtml(l.label)}</option>`
+    ).join("");
+    langSel.value = state.language || "auto";
+  }
+
   document.getElementById("vaultPathInput").value = state.custom_vault_path || "";
 
   const steamField = document.getElementById("steamSettingsField");
@@ -462,16 +478,16 @@ function renderSettingsOverlay() {
     steamDivider.style.display = "block";
     const sel = document.getElementById("steamUserSelect");
     const pref = state.preferred_steam_id3 || "";
-    sel.innerHTML = `<option value="">Otomatik (Son Giriş)</option>` + users.map(u => {
-      const tag = u.most_recent ? " · aktif" : "";
-      return `<option value="${escapeHtml(u.steam_id3)}">${escapeHtml(u.persona_name)}${tag}</option>`;
+    sel.innerHTML = `<option value="">${escapeHtml(t("settings_steam_auto"))}</option>` + users.map(u => {
+      const tag = u.most_recent ? t("settings_steam_active_tag") : "";
+      return `<option value="${escapeHtml(u.steam_id3)}">${escapeHtml(u.persona_name)}${escapeHtml(tag)}</option>`;
     }).join("");
     sel.value = pref;
 
     const allBtn = document.getElementById("applyAllSteamBtn");
     const allOn = !!state.apply_to_all_steam_users;
     allBtn.classList.toggle("on", allOn);
-    allBtn.textContent = allOn ? "Açık" : "Kapalı";
+    allBtn.textContent = allOn ? t("toggle_on") : t("toggle_off");
   } else {
     steamField.style.display = "none";
     steamDivider.style.display = "none";
@@ -481,9 +497,14 @@ function renderSettingsOverlay() {
   list.innerHTML = (state.custom_games || []).map((g, i) => `
     <div class="custom-game-row">
       <span><strong>${escapeHtml(g.name)}</strong> <span style="color:var(--faint)">${escapeHtml(g.path)}</span></span>
-      <button class="btn btn-quiet" onclick="send({cmd:'remove_custom_game', index:${i}})">Kaldır</button>
+      <button class="btn btn-quiet" onclick="send({cmd:'remove_custom_game', index:${i}})">${escapeHtml(t("btn_remove"))}</button>
     </div>
   `).join("");
+}
+
+function saveLanguage() {
+  const val = document.getElementById("langSelect").value;
+  send({ cmd: "set_language", language: val });
 }
 
 function saveSteamUser() {
@@ -512,7 +533,7 @@ function addCustomGame() {
 function copyDeviceCode() {
   if (!state || !state.device_code) return;
   navigator.clipboard && navigator.clipboard.writeText(state.device_code);
-  showToast("Kod panoya kopyalandı.");
+  showToast(t("toast_code_copied"));
 }
 
 function openOverlay(id) {
@@ -532,4 +553,7 @@ function escapeHtml(s) {
     .replace(/"/g, "&quot;");
 }
 
-window.addEventListener("DOMContentLoaded", () => send({ cmd: "ready" }));
+window.addEventListener("DOMContentLoaded", () => {
+  setActiveLang("auto");
+  send({ cmd: "ready" });
+});

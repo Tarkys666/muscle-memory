@@ -390,10 +390,17 @@ pub struct AppConfig {
     /// Oyun CFG uygulanırken bu PC'deki tüm Steam hesaplarına da yazılsın mı (main + smurf).
     #[serde(default)]
     pub apply_to_all_steam_users: bool,
+    /// Arayüz dili ("auto", "tr", "en", ...).
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 fn default_repo_name() -> String {
     "muscle-memory-vault".to_string()
+}
+
+fn default_language() -> String {
+    "auto".to_string()
 }
 
 fn default_true() -> bool {
@@ -413,6 +420,7 @@ impl Default for AppConfig {
             guest_mode_chosen: false,
             preferred_steam_id3: None,
             apply_to_all_steam_users: false,
+            language: default_language(),
         }
     }
 }

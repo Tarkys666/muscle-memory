@@ -63,6 +63,7 @@ pub enum IpcCmd {
         selection: ModuleSelection,
     },
     Rollback,
+    RefreshSystem,
     MinimizeWindow,
     CloseWindow,
     DragWindow,
@@ -75,6 +76,7 @@ pub enum IpcCmd {
     OpenGameDir { path: String },
     SetSteamUser { steam_id3: Option<String> },
     SetApplyAllSteamUsers { enabled: bool },
+    SetLanguage { language: String },
 }
 
 #[derive(Serialize)]
@@ -92,6 +94,7 @@ pub struct UiStateDto {
     pub steam_users: Vec<win_settings::game_configs::SteamUser>,
     pub preferred_steam_id3: Option<String>,
     pub apply_to_all_steam_users: bool,
+    pub language: String,
     pub profiles: Vec<UiProfileDto>,
 }
 
@@ -332,6 +335,7 @@ impl AppViewModel {
             steam_users: win_settings::game_configs::list_steam_users(),
             preferred_steam_id3: self.config.preferred_steam_id3.clone(),
             apply_to_all_steam_users: self.config.apply_to_all_steam_users,
+            language: self.config.language.clone(),
             profiles,
         }
     }
@@ -495,6 +499,12 @@ impl AppViewModel {
                     self.execute_rollback(&rb, &mut fx);
                 }
             }
+            IpcCmd::RefreshSystem => {
+                self.refresh_system();
+                fx.push(UiEffect::PushState);
+                fx.push(UiEffect::Progress("done"));
+                fx.push(UiEffect::Toast("Sistem ayarları yenilendi.".into()));
+            }
             IpcCmd::MinimizeWindow => fx.push(UiEffect::MinimizeWindow),
             IpcCmd::CloseWindow => {
                 self.cancel_polling();
@@ -584,6 +594,12 @@ impl AppViewModel {
                     }
                     .into(),
                 ));
+            }
+            IpcCmd::SetLanguage { language } => {
+                let norm = language.trim().to_ascii_lowercase();
+                self.config.language = if norm.is_empty() { "auto".into() } else { norm };
+                let _ = vault::save_config(&self.config);
+                fx.push(UiEffect::PushState);
             }
         }
         fx
@@ -1053,6 +1069,7 @@ mod tests {
             r#"{"cmd":"delete_profile","name":"CS2"}"#,
             r#"{"cmd":"apply_profile","index":0,"selection":{"mouse":true,"keyboard":false,"display":false,"power":false,"gaming_latency":false,"visual_focus":false,"audio":false,"network":false,"services":false,"game_configs":false,"nvidia":false,"startup":false}}"#,
             r#"{"cmd":"rollback"}"#,
+            r#"{"cmd":"refresh_system"}"#,
             r#"{"cmd":"minimize_window"}"#,
             r#"{"cmd":"close_window"}"#,
             r#"{"cmd":"drag_window"}"#,
@@ -1066,6 +1083,7 @@ mod tests {
             r#"{"cmd":"set_steam_user","steam_id3":"123456"}"#,
             r#"{"cmd":"set_steam_user","steam_id3":null}"#,
             r#"{"cmd":"set_apply_all_steam_users","enabled":true}"#,
+            r#"{"cmd":"set_language","language":"en"}"#,
         ];
 
         for raw in payloads {

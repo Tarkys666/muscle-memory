@@ -454,3 +454,50 @@ fn stress_profile_json_roundtrip_200_cases() {
     assert!(parsed.nvidia.is_none());
     assert!(parsed.game_configs.is_none());
 }
+
+/// 26 dil x tüm UI anahtarları bütünlük, boş değer ve `{n}`/`{name}` yer tutucu doğrulaması.
+#[test]
+fn stress_i18n_all_26_languages_complete() {
+    let raw = include_str!("../assets/i18n.json");
+    let root: serde_json::Value =
+        serde_json::from_str(raw).expect("assets/i18n.json geçerli JSON olmalı");
+    let langs = root.as_object().expect("Kök JSON nesne olmalı");
+    assert!(
+        langs.len() >= 26,
+        "En az 26 dil bekleniyordu, bulunan: {}",
+        langs.len()
+    );
+
+    let en = langs
+        .get("en")
+        .and_then(|v| v.as_object())
+        .expect("'en' referans sözlüğü bulunmalı");
+    assert!(en.len() >= 80, "Referans anahtar sayısı beklenenden az");
+
+    for (code, dict_val) in langs {
+        let dict = dict_val
+            .as_object()
+            .unwrap_or_else(|| panic!("'{code}' sözlüğü nesne olmalı"));
+        for (key, en_val) in en {
+            let val = dict
+                .get(key)
+                .and_then(|v| v.as_str())
+                .unwrap_or_else(|| panic!("'{code}' dilinde '{key}' anahtarı eksik!"));
+            assert!(!val.trim().is_empty(), "'{code}.{key}' boş olamaz!");
+
+            let en_str = en_val.as_str().unwrap();
+            if en_str.contains("{n}") {
+                assert!(
+                    val.contains("{n}"),
+                    "'{code}.{key}' içinde {{n}} yer tutucusu eksik: {val}"
+                );
+            }
+            if en_str.contains("{name}") {
+                assert!(
+                    val.contains("{name}"),
+                    "'{code}.{key}' içinde {{name}} yer tutucusu eksik: {val}"
+                );
+            }
+        }
+    }
+}
