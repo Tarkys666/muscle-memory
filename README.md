@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="assets/logo.png" width="52" alt="Muscle Memory" />
+</p>
+
 # Muscle Memory
 
 Keep your exact competitive setup across every PC. Back up and restore your **Windows, NVIDIA, Services, and Game CFG** settings in one click — synced automatically to your own GitHub repository or stored locally on a USB drive.

@@ -1,5 +1,6 @@
-use crate::models::ProfileData;
+use crate::models::{ProfileData, ServiceStartType};
 use crate::vault::slugify;
+use crate::win_settings::nvidia;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use reqwest::blocking::Client;
@@ -265,19 +266,277 @@ pub fn ensure_repo(
     Ok(is_private)
 }
 
-fn build_vault_readme(owner: &str) -> String {
-    format!(
-        "# Muscle Memory Vault — @{owner}\n\n\
-Competitive Windows, NVIDIA, Services & Game CFG profiles synced automatically with **[Muscle Memory](https://github.com/Tarkys666/muscle-memory)**.\n\n\
-## Included Modules\n\n\
-- **Input & Display:** Mouse (speed, EPP, curve, wheel), Keyboard (repeat & accessibility), Resolution, Refresh Rate & DPI\n\
-- **Performance & Latency:** Power Plan, Game Mode, HAGS, GameDVR, FSO, MPO, Input Queue Sizes, Network (Nagle / Throttling)\n\
-- **System & GPU:** Esports Windows Services allowlist, Startup apps, NVIDIA NVAPI DRS settings\n\
-- **Game CFGs:** CS2, Rust, Valorant, Apex Legends, Escape from Tarkov & custom games *(all personal paths & SteamIDs are abstracted for privacy)*\n\n\
----\n\n\
-**Back up and sync your own esports muscle memory in one click:**\n\
-[Download Muscle Memory (Open Source · GPLv3)](https://github.com/Tarkys666/muscle-memory)\n"
-    )
+const AUTO_README_MARKER: &str = "<!-- muscle-memory:auto-readme -->";
+
+fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
+    let mut out = String::new();
+    out.push_str(AUTO_README_MARKER);
+    out.push('\n');
+    out.push_str(
+        "<p align=\"left\"><img src=\"https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/assets/logo.png\" width=\"48\" alt=\"Muscle Memory\" /></p>\n\n",
+    );
+    out.push_str(&format!("# Muscle Memory Vault — @{owner}\n\n"));
+    out.push_str(
+        "Competitive Windows, NVIDIA, Services & Game CFG settings synced automatically with **[Muscle Memory](https://github.com/Tarkys666/muscle-memory)**.\n\n",
+    );
+
+    if profiles.is_empty() {
+        out.push_str("_No profiles synced yet._\n\n");
+    } else {
+        // Özet tablo
+        out.push_str("## Profiles\n\n");
+        out.push_str("| Profile | Hardware | Mouse | Display | Power Plan | Games |\n");
+        out.push_str("|---|---|---|---|---|---|\n");
+        for p in profiles {
+            let hw = p
+                .hardware_note
+                .as_ref()
+                .filter(|h| !h.is_empty())
+                .map(|h| h.summary())
+                .unwrap_or_else(|| "—".into());
+            let mouse = p
+                .mouse
+                .as_ref()
+                .map(|m| {
+                    format!(
+                        "{}/20 · EPP {}",
+                        m.speed,
+                        if m.enhance_pointer_precision { "On" } else { "Off" }
+                    )
+                })
+                .unwrap_or_else(|| "—".into());
+            let disp = p
+                .display
+                .as_ref()
+                .map(|d| format!("{}×{} @ {}Hz", d.width, d.height, d.refresh_hz))
+                .unwrap_or_else(|| "—".into());
+            let pwr = p
+                .power
+                .as_ref()
+                .map(|pw| pw.active_scheme_name.clone())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "—".into());
+            let games = p
+                .game_configs
+                .as_ref()
+                .map(|gc| {
+                    if gc.games.is_empty() {
+                        "—".into()
+                    } else {
+                        gc.games
+                            .iter()
+                            .map(|g| g.display_name.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    }
+                })
+                .unwrap_or_else(|| "—".into());
+
+            out.push_str(&format!(
+                "| **{}** | {} | {} | {} | {} | {} |\n",
+                md_escape(&p.name),
+                md_escape(&hw),
+                md_escape(&mouse),
+                md_escape(&disp),
+                md_escape(&pwr),
+                md_escape(&games),
+            ));
+        }
+        out.push('\n');
+
+        // Her profil için açılır-kapanır detay
+        for (idx, p) in profiles.iter().enumerate() {
+            let open_attr = if idx == 0 { " open" } else { "" };
+            out.push_str(&format!(
+                "<details{open_attr}>\n<summary><strong>{}</strong></summary>\n\n",
+                html_escape(&p.name)
+            ));
+
+            // 1. Input & Display
+            out.push_str("### Input, Display & Power\n\n");
+            out.push_str("| Setting | Value |\n|---|---|\n");
+            if let Some(ref hw) = p.hardware_note
+                && !hw.is_empty()
+            {
+                out.push_str(&format!("| Hardware Note | {} |\n", md_escape(&hw.summary())));
+            }
+            if let Some(ref m) = p.mouse {
+                out.push_str(&format!("| Mouse Speed | {}/20 |\n", m.speed));
+                out.push_str(&format!(
+                    "| Enhance Pointer Precision (EPP) | {} |\n",
+                    on_off(m.enhance_pointer_precision)
+                ));
+                out.push_str(&format!("| Wheel Scroll Lines | {} |\n", m.wheel_scroll_lines));
+                out.push_str(&format!("| Swap Mouse Buttons | {} |\n", on_off(m.swap_buttons)));
+            }
+            if let Some(ref k) = p.keyboard {
+                out.push_str(&format!(
+                    "| Keyboard Repeat Delay / Speed | {} / {} |\n",
+                    k.repeat_delay, k.repeat_speed
+                ));
+                out.push_str(&format!(
+                    "| StickyKeys / FilterKeys | {} / {} |\n",
+                    on_off(k.sticky_keys_enabled),
+                    on_off(k.filter_keys_enabled)
+                ));
+            }
+            if let Some(ref d) = p.display {
+                out.push_str(&format!(
+                    "| Resolution & Refresh Rate | {}×{} @ {}Hz ({}% DPI) |\n",
+                    d.width, d.height, d.refresh_hz, d.dpi_scale_percent
+                ));
+            }
+            if let Some(ref pw) = p.power {
+                out.push_str(&format!("| Power Plan | {} |\n", md_escape(&pw.active_scheme_name)));
+                out.push_str(&format!("| Game Mode | {} |\n", on_off(pw.game_mode_enabled)));
+                if let Some(hags) = pw.hags_enabled {
+                    out.push_str(&format!("| Hardware-Accelerated GPU Scheduling (HAGS) | {} |\n", on_off(hags)));
+                }
+            }
+            out.push('\n');
+
+            // 2. Latency, Visual, Audio & Network
+            if p.gaming_latency.is_some()
+                || p.visual_focus.is_some()
+                || p.audio.is_some()
+                || p.network.is_some()
+            {
+                out.push_str("### Latency, Visual & Network\n\n");
+                out.push_str("| Setting | Value |\n|---|---|\n");
+                if let Some(ref g) = p.gaming_latency {
+                    out.push_str(&format!("| Xbox GameDVR | {} |\n", on_off(g.game_dvr_enabled)));
+                    out.push_str(&format!("| Disable Fullscreen Optimizations (FSO) | {} |\n", on_off(g.fso_disabled)));
+                    if let Some(mpo) = g.mpo_disabled {
+                        out.push_str(&format!("| Disable MPO | {} |\n", on_off(mpo)));
+                    }
+                    if let Some(mq) = g.mouse_data_queue_size {
+                        out.push_str(&format!("| MouseDataQueueSize | {mq} |\n"));
+                    }
+                    if let Some(kq) = g.keyboard_data_queue_size {
+                        out.push_str(&format!("| KeyboardDataQueueSize | {kq} |\n"));
+                    }
+                }
+                if let Some(ref v) = p.visual_focus {
+                    out.push_str(&format!(
+                        "| Transparency / Animations | {} / {} |\n",
+                        on_off(v.transparency_enabled),
+                        on_off(v.animations_enabled)
+                    ));
+                    out.push_str(&format!("| Notifications | {} |\n", on_off(v.notifications_enabled)));
+                }
+                if let Some(ref a) = p.audio {
+                    let duck = match a.communications_ducking {
+                        0 => "Mute all other sounds",
+                        1 => "Reduce by 80%",
+                        2 => "Reduce by 50%",
+                        3 => "Do nothing",
+                        _ => "Default",
+                    };
+                    out.push_str(&format!("| Communications Ducking | {duck} |\n"));
+                }
+                if let Some(ref n) = p.network {
+                    if let Some(nagle) = n.nagle_disabled {
+                        out.push_str(&format!("| Nagle Disabled (TCPNoDelay) | {} |\n", on_off(nagle)));
+                    }
+                    if let Some(nti) = n.network_throttling_index {
+                        let lbl = if nti == 0xFFFF_FFFF {
+                            "Disabled (0xFFFFFFFF)".into()
+                        } else {
+                            nti.to_string()
+                        };
+                        out.push_str(&format!("| NetworkThrottlingIndex | {lbl} |\n"));
+                    }
+                    if let Some(sr) = n.system_responsiveness {
+                        out.push_str(&format!("| SystemResponsiveness | {sr}% |\n"));
+                    }
+                }
+                out.push('\n');
+            }
+
+            // 3. NVIDIA (NVAPI DRS)
+            if let Some(ref nv) = p.nvidia
+                && !nv.drs_entries.is_empty()
+            {
+                let shown: Vec<_> = nv
+                    .drs_entries
+                    .iter()
+                    .filter(|e| nvidia::is_allowed_drs_id(e.setting_id))
+                    .collect();
+                if !shown.is_empty() {
+                    out.push_str("### NVIDIA (NVAPI DRS)\n\n");
+                    out.push_str("| Setting | Value |\n|---|---|\n");
+                    for e in shown {
+                        let val = nvidia::format_drs_value(e.setting_id, e.value, e.is_user_defined)
+                            .replace("Kapalı (Off)", "Off")
+                            .replace("Açık (On)", "On")
+                            .replace("3D Uygulama", "3D App")
+                            .replace("Off (Limitsiz)", "Off (Unlimited)")
+                            .replace("(Varsayılan)", "(Default)");
+                        out.push_str(&format!("| {} | {} |\n", md_escape(&e.label), md_escape(&val)));
+                    }
+                    out.push('\n');
+                }
+            }
+
+            // 4. Windows Services
+            if let Some(ref svc) = p.services
+                && !svc.entries.is_empty()
+            {
+                out.push_str("### Windows Services\n\n");
+                out.push_str("| Service | Startup Type |\n|---|---|\n");
+                for e in &svc.entries {
+                    let st = match e.start_type {
+                        ServiceStartType::Automatic => "Automatic",
+                        ServiceStartType::AutomaticDelayed => "Automatic (Delayed)",
+                        ServiceStartType::Manual => "Manual",
+                        ServiceStartType::Disabled => "Disabled",
+                    };
+                    out.push_str(&format!("| `{}` | {st} |\n", md_escape(&e.name)));
+                }
+                out.push('\n');
+            }
+
+            // 5. Game Configs
+            if let Some(ref gc) = p.game_configs
+                && !gc.games.is_empty()
+            {
+                out.push_str("### Game Configs\n\n");
+                for g in &gc.games {
+                    let files = g
+                        .files
+                        .iter()
+                        .map(|f| format!("`{}`", f.relative_name))
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    out.push_str(&format!("- **{}** — {}\n", md_escape(&g.display_name), files));
+                }
+                out.push('\n');
+            }
+
+            out.push_str("</details>\n\n");
+        }
+    }
+
+    out.push_str("---\n\n");
+    out.push_str(
+        "**Back up & sync your own esports setup in one click (Open Source · GPLv3):**\n\
+[Download Muscle Memory](https://github.com/Tarkys666/muscle-memory) · Quick run: `irm https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/install.ps1 | iex`\n",
+    );
+    out
+}
+
+fn on_off(b: bool) -> &'static str {
+    if b { "On" } else { "Off" }
+}
+
+fn md_escape(s: &str) -> String {
+    s.replace('|', "\\|").replace(['\r', '\n'], " ")
+}
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn should_replace_default_readme(existing: &str, repo_name: &str) -> bool {
@@ -285,8 +544,8 @@ fn should_replace_default_readme(existing: &str, repo_name: &str) -> bool {
     if trimmed.is_empty() {
         return true;
     }
-    if trimmed.contains("Tarkys666/muscle-memory") {
-        return false;
+    if trimmed.contains(AUTO_README_MARKER) || trimmed.contains("Tarkys666/muscle-memory") {
+        return true;
     }
     // Yalnızca GitHub'ın otomatik oluşturduğu kısa varsayılan README ise güncelle
     trimmed.len() < 180
@@ -297,9 +556,14 @@ fn should_replace_default_readme(existing: &str, repo_name: &str) -> bool {
             .unwrap_or(false)
 }
 
-/// Vault reposunda README yoksa veya hâlâ GitHub'ın varsayılan 1 satırlık dosyasıysa İngilizce Muscle Memory README'sini yazar.
-/// Kullanıcının kendi düzenlediği README'yi asla ezmez.
-fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), String> {
+/// Vault reposundaki README.md'yi profil ayar tablolarıyla günceller.
+/// Kullanıcının kendi özel yazdığı README'yi (marker/Muscle Memory içermiyorsa) asla ezmez.
+pub fn update_vault_readme(
+    token: &str,
+    owner: &str,
+    repo_name: &str,
+    profiles: &[ProfileData],
+) -> Result<(), String> {
     let client = http_client()?;
     let url = format!("https://api.github.com/repos/{owner}/{repo_name}/contents/README.md");
 
@@ -309,6 +573,8 @@ fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), 
         .headers(api_headers(Some(token))?)
         .send()
         .map_err(|e| format!("README kontrol edilemedi: {e}"))?;
+
+    let new_md = build_vault_readme(owner, profiles);
 
     if get_resp.status().is_success() {
         if let Ok(item) = get_resp.json::<ContentItem>() {
@@ -325,6 +591,9 @@ fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), 
             if !should_replace_default_readme(&decoded, repo_name) {
                 return Ok(());
             }
+            if decoded.trim() == new_md.trim() {
+                return Ok(());
+            }
             if !item.sha.is_empty() {
                 existing_sha = Some(item.sha);
             }
@@ -333,9 +602,9 @@ fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), 
         return Ok(());
     }
 
-    let content_b64 = BASE64.encode(build_vault_readme(owner).as_bytes());
+    let content_b64 = BASE64.encode(new_md.as_bytes());
     let body = PutContentBody {
-        message: "Add Muscle Memory vault README",
+        message: "Update Muscle Memory vault README",
         content: content_b64,
         sha: existing_sha,
     };
@@ -347,6 +616,10 @@ fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), 
         .send();
 
     Ok(())
+}
+
+fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), String> {
+    update_vault_readme(token, owner, repo_name, &[])
 }
 
 /// Tek tıkla Private <-> Public geçişi yapar.
@@ -560,11 +833,60 @@ mod tests {
         let default_gh = "# muscle-memory-vault\nKas Hafızası — E-spor Windows ayarları yedek deposu\n";
         assert!(should_replace_default_readme(default_gh, "muscle-memory-vault"));
 
-        let generated = build_vault_readme("Tarkys666");
+        let generated = build_vault_readme("Tarkys666", &[]);
         assert!(generated.contains("https://github.com/Tarkys666/muscle-memory"));
-        assert!(!should_replace_default_readme(&generated, "muscle-memory-vault"));
+        assert!(generated.contains(AUTO_README_MARKER));
+        // Auto-generated README güncellenebilir olmalı
+        assert!(should_replace_default_readme(&generated, "muscle-memory-vault"));
 
+        // Kullanıcının kendi özel README'si asla ezilmemeli
         let custom = "# My Custom CS2 Configs\nHere are my pro settings for Faceit lvl 10.";
         assert!(!should_replace_default_readme(custom, "muscle-memory-vault"));
+    }
+
+    #[test]
+    fn vault_readme_renders_profile_tables() {
+        let p = ProfileData {
+            name: "Tournament CS2".into(),
+            description: String::new(),
+            updated_at: "2026-12-15T00:00:00Z".into(),
+            schema_version: 2,
+            hardware_note: Some(crate::models::HardwareNote {
+                mouse_dpi: Some(400),
+                polling_rate_hz: Some(1000),
+                note: String::new(),
+            }),
+            mouse: Some(crate::models::MouseSettings {
+                speed: 10,
+                enhance_pointer_precision: false,
+                wheel_scroll_lines: 3,
+                swap_buttons: false,
+                smooth_x_curve: None,
+                smooth_y_curve: None,
+            }),
+            keyboard: None,
+            display: Some(crate::models::DisplaySettings {
+                width: 1440,
+                height: 1080,
+                refresh_hz: 144,
+                bits_per_pixel: 32,
+                dpi_scale_percent: 100,
+            }),
+            power: None,
+            gaming_latency: None,
+            visual_focus: None,
+            audio: None,
+            network: None,
+            services: None,
+            game_configs: None,
+            nvidia: None,
+            startup: None,
+        };
+        let md = build_vault_readme("Tarkys666", &[p]);
+        assert!(md.contains("Tournament CS2"));
+        assert!(md.contains("400 DPI"));
+        assert!(md.contains("10/20"));
+        assert!(md.contains("1440×1080 @ 144Hz"));
+        assert!(md.contains("<details open>"));
     }
 }

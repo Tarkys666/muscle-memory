@@ -395,10 +395,19 @@ impl AppViewModel {
                 {
                     let target_priv = !self.config.github_repo_private;
                     let repo = self.config.github_repo_name.clone();
+                    let all_profiles = self.profiles.clone();
                     let proxy = self.proxy.clone();
                     std::thread::spawn(move || {
                         match github::set_repo_visibility(&token, &owner, &repo, target_priv) {
                             Ok(()) => {
+                                if !target_priv {
+                                    let _ = github::update_vault_readme(
+                                        &token,
+                                        &owner,
+                                        &repo,
+                                        &all_profiles,
+                                    );
+                                }
                                 let _ = proxy.send_event(AppEvent::Bg(
                                     BgMessage::VisibilityUpdated(target_priv),
                                 ));
@@ -963,12 +972,14 @@ impl AppViewModel {
             return;
         };
         let repo = self.config.github_repo_name.clone();
+        let all_profiles = self.profiles.clone();
         let proxy = self.proxy.clone();
 
         std::thread::spawn(move || {
             let msg = format!("Profil: {}", profile.name);
             match github::push_profile(&token, &owner, &repo, &profile, &msg) {
                 Ok(()) => {
+                    let _ = github::update_vault_readme(&token, &owner, &repo, &all_profiles);
                     let _ = proxy.send_event(AppEvent::Bg(BgMessage::Toast(format!(
                         "'{}' GitHub'a gönderildi.",
                         profile.name
