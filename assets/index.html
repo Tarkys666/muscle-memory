@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Muscle Memory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<div class="window">
+  <div class="bg-halo"></div>
+  <img src="bg_linden.png" class="bg-linden" id="bgLinden" alt="" />
+
+  <div class="drag-strip" onmousedown="if (event.button === 0) send({cmd:'drag_window'})"></div>
+  <div class="win-controls">
+    <button class="win-btn" onclick="send({cmd:'minimize_window'})" title="Küçült">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>
+    </button>
+    <button class="win-btn" onclick="send({cmd:'close_window'})" title="Kapat">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <!-- 1. İLK EKRAN -->
+  <section class="center-screen" id="welcomeScreen">
+    <div class="choice-row" id="choiceRow">
+      <button class="choice-btn primary" onclick="send({cmd:'start_device_flow'})">GitHub ile Bağlan</button>
+      <button class="choice-btn secondary" onclick="send({cmd:'choose_guest'})">Misafir Olarak Devam Et</button>
+    </div>
+
+    <div class="device-panel" id="devicePanel">
+      <div style="font-size:13px; font-weight:500;">Tarayıcıda GitHub Onayı</div>
+      <div class="device-code" id="deviceCodeText" onclick="copyDeviceCode()" title="Kopyalamak için tıkla">----</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" onclick="send({cmd:'cancel_device_flow'})">Geri</button>
+        <button class="btn btn-primary" onclick="send({cmd:'open_device_url'})">Tarayıcıyı Aç</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. BOŞ DURUM -->
+  <section class="center-screen" id="emptyScreen">
+    <div class="empty-form">
+      <input class="empty-input" id="firstProfileName" placeholder="Profil adı (ör. Turnuva CS2)" onkeydown="if (event.key === 'Enter') createFirstProfile()" />
+      <button class="empty-cta" onclick="createFirstProfile()">Şu Anki Ayarlarınla Profil Oluştur</button>
+    </div>
+    <p class="empty-note" id="emptyNote"></p>
+    <div class="empty-links" id="emptyLinks"></div>
+  </section>
+
+  <!-- 3. ANA EKRAN (3x3 DİNAMİK GRID, MAX 9) -->
+  <section class="center-screen" id="hubScreen">
+    <div class="hub-container">
+      <div class="hub-list" id="hubList"></div>
+
+      <div class="hub-actions">
+        <button class="btn btn-primary" id="hubNewBtn" onclick="openCreateOverlay()">+ Yeni Profil</button>
+        <button class="btn btn-quiet" id="rollbackBtn" style="display:none" onclick="send({cmd:'rollback'})">Geri Al</button>
+      </div>
+      <div class="hub-limit" id="hubLimit">0 / 9</div>
+    </div>
+
+    <div class="corner-bar">
+      <button class="text-link" id="cornerGhBtn" onclick="openOverlay('githubOverlay')">GitHub Bağla</button>
+      <div class="corner-right">
+        <button class="text-link" onclick="openSettingsOverlay()">Ayarlar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. PROFİL DETAY EKRANI -->
+  <section class="detail-screen" id="detailScreen">
+    <div class="detail-head">
+      <div class="detail-left">
+        <button class="back-btn" onclick="goHub()" title="Profillere Dön">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 12H5M12 19l-7-7 7-7"/>
+          </svg>
+        </button>
+        <div>
+          <div class="detail-title" id="activeTitle"></div>
+          <div class="detail-sub" id="activeSub"></div>
+        </div>
+      </div>
+
+      <div class="detail-actions">
+        <button class="btn btn-quiet" onclick="openDeleteOverlay()">Sil</button>
+      </div>
+    </div>
+
+    <div class="bus-section" id="busSection">
+      <div class="chips" id="moduleChips"></div>
+      <div class="bus-bottom" id="busBottom">
+        <svg class="bus-svg" id="busSvg"></svg>
+        <div class="bus-apply-wrap">
+          <button class="btn btn-primary" id="applyBtn" onclick="applyDetailProfile()">Uygula</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="filter-tabs">
+        <button class="filter-tab active" id="tabChanged" onclick="setDetailTab('changed')">Farklar (0)</button>
+        <button class="filter-tab" id="tabAll" onclick="setDetailTab('all')">Tümü (0)</button>
+        <button class="filter-tab" id="tabGames" onclick="setDetailTab('games')">Oyunlar (0)</button>
+      </div>
+      <input class="search" id="searchInput" placeholder="Filtrele..." oninput="renderDetail()" />
+    </div>
+
+    <div class="diff-list" id="diffList"></div>
+  </section>
+
+  <!-- OVERLAY: YENİ PROFİL -->
+  <div class="overlay" id="createOverlay">
+    <div class="overlay-inner" style="max-width:380px;">
+      <div class="overlay-title">Yeni Profil Yakala</div>
+      <div class="overlay-sub">Mevcut Windows, Servis, Oyun CFG ve NVIDIA ayarları kaydedilir.</div>
+      <div class="field">
+        <label>Profil Adı</label>
+        <input class="input" id="cName" placeholder="Örn: Turnuva CS2" onkeydown="if (event.key === 'Enter') confirmCreate()" />
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>DPI (opsiyonel)</label>
+          <input class="input" id="cDpi" placeholder="400" />
+        </div>
+        <div class="field">
+          <label>Polling Hz</label>
+          <input class="input" id="cHz" placeholder="1000" />
+        </div>
+      </div>
+      <div class="overlay-actions">
+        <button class="btn" onclick="closeOverlays()">İptal</button>
+        <button class="btn btn-primary" onclick="confirmCreate()">Oluştur</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: PROFİL SİLME -->
+  <div class="overlay" id="deleteOverlay">
+    <div class="overlay-inner" style="max-width:360px; text-align:center; align-items:center;">
+      <div class="overlay-title" id="deleteTitle">Profili sil?</div>
+      <div class="overlay-sub" style="margin-top:0;">Bu işlem seçili profili yerel depodan kaldırır.</div>
+      <div class="overlay-actions" style="justify-content:center; margin-top:8px;">
+        <button class="btn" onclick="closeOverlays()">İptal</button>
+        <button class="btn btn-primary" onclick="confirmDelete()">Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: GITHUB -->
+  <div class="overlay" id="githubOverlay">
+    <div class="overlay-inner" style="max-width:440px;">
+      <div class="overlay-title">GitHub</div>
+      <div id="ghOverlayAccount"></div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: AYARLAR -->
+  <div class="overlay" id="settingsOverlay">
+    <div class="overlay-inner" style="max-width:500px;">
+      <div class="overlay-title">Ayarlar</div>
+      <div class="field" id="steamSettingsField">
+        <label>Steam Hesabı (CS2 vb. userdata oyunları)</label>
+        <select class="input" id="steamUserSelect" onchange="saveSteamUser()"></select>
+        <div class="setting-toggle-row">
+          <span class="setting-toggle-text">Uygularken bu PC'deki tüm Steam hesaplarına yaz (main + smurf)</span>
+          <button class="toggle-pill" id="applyAllSteamBtn" onclick="toggleApplyAllSteamUsers()">Kapalı</button>
+        </div>
+      </div>
+      <div class="divider" id="steamSettingsDivider"></div>
+      <div class="field">
+        <label>Yerel Depo / USB Klasörü (boş = %APPDATA%)</label>
+        <div style="display:flex; gap:6px;">
+          <input class="input" id="vaultPathInput" style="flex:1" placeholder="E:\MuscleMemoryVault" />
+          <button class="btn btn-primary" onclick="saveVaultPath()">Kaydet</button>
+          <button class="btn" onclick="send({cmd:'open_vault_dir'})">Aç</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="field">
+        <label>Özel Oyun Ekle (CS2, Rust, Valorant, Apex, Tarkov otomatik)</label>
+        <div style="display:flex; gap:6px;">
+          <input class="input" id="cgName" style="width:130px" placeholder="Oyun Adı" />
+          <input class="input" id="cgPath" style="flex:1" placeholder="Klasör veya dosya yolu" />
+          <button class="btn btn-primary" onclick="addCustomGame()">Ekle</button>
+        </div>
+      </div>
+      <div class="custom-games-list" id="customGamesList"></div>
+      <div class="overlay-actions" style="justify-content:space-between;">
+        <button class="btn btn-quiet" onclick="send({cmd:'open_logs_dir'})">Loglar</button>
+        <button class="btn" onclick="closeOverlays()">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="repo-footer-link" id="repoFooterLink" style="display:none" onclick="send({cmd:'open_app_repo'})" title="Profil Deposunu GitHub'da Aç"></button>
+  <div class="toast" id="toast"></div>
+  <div class="progress-track" id="progressTrack">
+    <div class="progress-bar"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

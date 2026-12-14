@@ -1,0 +1,586 @@
+:root {
+  --bg: #111111;
+  --bg-elevated: #171717;
+  --bg-hover: #1f1f1f;
+  --fg: #eeeeee;
+  --muted: #9e9e9e;
+  --faint: #666666;
+  --border: #2a2a2a;
+  --border-strong: #3e3e3e;
+  --overlay: rgba(12, 12, 12, 0.93);
+  --row-bg: rgba(17, 17, 17, 0.72);
+  --halo: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.055), transparent 68%);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Inter", "Segoe UI", -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.window {
+  width: 100vw;
+  height: 100vh;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.bg-halo {
+  position: absolute;
+  inset: 0;
+  background: var(--halo);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.bg-linden {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.36;
+  filter: blur(1.6px);
+  mix-blend-mode: screen;
+  transition: opacity 0.25s ease;
+}
+.bg-linden.subtle { opacity: 0.10; }
+
+/* Çerçevesiz pencere sürükleme şeridi + minimal küçült/kapat */
+.drag-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 74px;
+  height: 28px;
+  z-index: 20;
+  cursor: default;
+}
+
+.win-controls {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.win-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.win-btn:hover { background: var(--bg-hover); color: var(--fg); }
+
+/* ORTA EKRANLAR */
+.center-screen {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px;
+  text-align: center;
+}
+.center-screen.active { display: flex; }
+
+/* 1. İLK EKRAN */
+.choice-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  width: 100%;
+  max-width: 440px;
+}
+.choice-btn {
+  height: 54px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+.choice-btn:active { transform: scale(0.985); }
+.choice-btn.primary { background: var(--fg); color: var(--bg); border: 1px solid var(--fg); }
+.choice-btn.primary:hover { background: #d8d8d8; border-color: #d8d8d8; }
+.choice-btn.secondary {
+  background: var(--row-bg);
+  color: var(--fg);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(8px);
+}
+.choice-btn.secondary:hover { background: var(--bg-hover); }
+
+.device-panel { display: none; flex-direction: column; align-items: center; gap: 16px; }
+.device-panel.active { display: flex; }
+.device-code {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 26px; font-weight: 500; letter-spacing: 4px;
+  padding: 8px 18px; border: 1px solid var(--border-strong); border-radius: 10px;
+  cursor: pointer;
+}
+.device-code:hover { border-color: var(--fg); }
+
+/* 2. BOŞ DURUM */
+.empty-form {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: 100%; max-width: 340px;
+}
+.empty-input {
+  width: 100%; height: 46px; padding: 0 16px; border-radius: 11px;
+  border: 1px solid var(--border-strong); background: var(--row-bg);
+  color: var(--fg); font-family: inherit; font-size: 13.5px; text-align: center;
+  outline: none; backdrop-filter: blur(8px);
+}
+.empty-input:focus { border-color: var(--fg); }
+
+.empty-cta {
+  width: 100%; height: 48px; padding: 0 24px; border-radius: 11px;
+  background: var(--fg); color: var(--bg); border: 1px solid var(--fg);
+  font-family: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.empty-cta:hover { background: #d8d8d8; border-color: #d8d8d8; }
+.empty-note { margin-top: 16px; max-width: 460px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+.empty-links { margin-top: 18px; display: flex; align-items: center; gap: 16px; }
+.text-link { background: none; border: none; color: var(--faint); font-family: inherit; font-size: 12px; cursor: pointer; padding: 4px 2px; }
+.text-link:hover { color: var(--fg); }
+
+/* 3. ANA EKRAN: DİNAMİK 3x3 GRID (Max 9 profil) */
+.hub-container {
+  width: 100%;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.hub-list {
+  display: grid;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.hub-list.grid-1 { grid-template-columns: 300px; }
+.hub-list.grid-1 .hub-row { height: 64px; border-radius: 13px; }
+.hub-list.grid-1 .hub-name { font-size: 16px; }
+
+.hub-list.grid-2 { grid-template-columns: repeat(2, 236px); }
+.hub-list.grid-2 .hub-row { height: 56px; border-radius: 12px; }
+.hub-list.grid-2 .hub-name { font-size: 14.5px; }
+
+.hub-list.grid-3 { grid-template-columns: repeat(3, 192px); }
+.hub-list.grid-3 .hub-row { height: 52px; border-radius: 11px; }
+.hub-list.grid-3 .hub-name { font-size: 13.5px; }
+
+.hub-list.grid-6 { grid-template-columns: repeat(3, 192px); gap: 9px; }
+.hub-list.grid-6 .hub-row { height: 48px; border-radius: 10px; }
+.hub-list.grid-6 .hub-name { font-size: 13px; }
+
+.hub-list.grid-9 { grid-template-columns: repeat(3, 192px); gap: 8px; }
+.hub-list.grid-9 .hub-row { height: 44px; border-radius: 9px; }
+.hub-list.grid-9 .hub-name { font-size: 12.5px; }
+
+.hub-row {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  background: var(--row-bg);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  transition: border-color 0.14s ease;
+}
+.hub-row:hover { border-color: var(--border-strong); }
+
+.hub-name-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  transition: background 0.12s ease;
+}
+.hub-name-btn:hover { background: var(--bg-hover); }
+
+.hub-name {
+  font-weight: 500;
+  letter-spacing: -0.15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-meta {
+  font-size: 10px;
+  color: var(--faint);
+  font-family: "JetBrains Mono", Consolas, monospace;
+}
+
+.hub-actions {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hub-limit {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.corner-bar {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 14px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.corner-bar button { pointer-events: auto; }
+.corner-right { display: flex; align-items: center; gap: 14px; }
+
+/* 4. PROFİL DETAY EKRANI */
+.detail-screen {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: none;
+  flex-direction: column;
+  padding: 40px 44px 38px;
+  gap: 14px;
+}
+.detail-screen.active { display: flex; }
+
+.detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.detail-left { display: flex; align-items: center; gap: 12px; }
+
+.back-btn {
+  width: 32px; height: 32px; border-radius: 8px;
+  border: 1px solid var(--border); background: transparent; color: var(--muted);
+  cursor: pointer; display: grid; place-items: center;
+}
+.back-btn:hover { background: var(--bg-hover); color: var(--fg); border-color: var(--border-strong); }
+
+.detail-title { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.detail-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.detail-actions { display: flex; gap: 6px; align-items: center; }
+
+.btn {
+  height: 30px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--border); background: transparent; color: var(--fg);
+  font-family: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.btn-primary:hover { background: #d8d8d8; border-color: #d8d8d8; }
+.btn-quiet { border-color: transparent; color: var(--muted); padding: 0 9px; }
+.btn-quiet:hover { color: var(--fg); background: var(--bg-hover); border-color: transparent; }
+
+.chips { display: flex; flex-wrap: nowrap; gap: 5px; justify-content: space-between; }
+.chip {
+  padding: 4px 8px; border-radius: 7px; font-size: 11px; font-weight: 500;
+  border: 1px solid var(--border); background: transparent; color: var(--faint);
+  cursor: pointer; user-select: none; white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.chip:hover { color: var(--fg); border-color: var(--border-strong); }
+.chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip.disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* Modül -> Uygula yumuşak kavisli bus bağlantısı */
+.bus-section { position: relative; display: flex; flex-direction: column; }
+.bus-bottom {
+  position: relative;
+  height: 46px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+.bus-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 46px;
+  pointer-events: none;
+  overflow: visible;
+}
+.bus-apply-wrap {
+  position: relative;
+  z-index: 2;
+  margin-right: -8px;
+  display: flex;
+  align-items: center;
+}
+
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.filter-tabs { display: flex; gap: 16px; }
+.filter-tab {
+  background: none; border: none; border-bottom: 1.5px solid transparent;
+  padding: 3px 0; font-family: inherit; font-size: 12px; font-weight: 500;
+  color: var(--faint); cursor: pointer;
+}
+.filter-tab.active { color: var(--fg); border-bottom-color: var(--fg); }
+
+.search {
+  background: transparent; border: 1px solid var(--border); border-radius: 8px;
+  padding: 5px 11px; font-family: inherit; font-size: 12px; color: var(--fg);
+  width: 200px; outline: none;
+}
+.search:focus { border-color: var(--border-strong); }
+
+.diff-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.diff-list::-webkit-scrollbar { width: 5px; }
+.diff-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.diff-row {
+  display: grid; grid-template-columns: 90px 1fr auto; align-items: center;
+  gap: 12px; padding: 9px 4px; border-bottom: 1px solid var(--border); font-size: 12.5px;
+}
+.diff-row:last-child { border-bottom: none; }
+.diff-cat { font-size: 10.5px; font-weight: 500; color: var(--faint); text-transform: uppercase; letter-spacing: 0.5px; }
+.diff-field { color: var(--fg); font-weight: 500; }
+.diff-val { font-family: "JetBrains Mono", Consolas, monospace; font-size: 11.5px; display: flex; align-items: center; gap: 6px; }
+.val-old { color: var(--faint); }
+.val-new { color: var(--fg); font-weight: 500; }
+.val-same { color: var(--faint); }
+
+.game-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.game-row:last-child { border-bottom: none; }
+.game-info { min-width: 0; }
+.game-name { font-size: 13px; font-weight: 500; color: var(--fg); }
+.game-files {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--faint);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 540px;
+}
+.game-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* OVERLAY */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: var(--overlay);
+  backdrop-filter: blur(10px);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 40px;
+}
+.overlay.open { display: flex; }
+
+.overlay-inner {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.overlay-title { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
+.overlay-sub { font-size: 12px; color: var(--muted); margin-top: -6px; }
+
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field label { font-size: 11.5px; color: var(--muted); }
+.input {
+  width: 100%; min-width: 0; height: 36px; padding: 0 12px; border-radius: 9px;
+  border: 1px solid var(--border-strong); background: var(--bg);
+  color: var(--fg); font-family: inherit; font-size: 12.5px; outline: none;
+}
+.input:focus { border-color: var(--fg); }
+select.input { cursor: pointer; }
+select.input option { background: #141414; color: var(--fg); }
+
+.setting-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.setting-toggle-text { font-size: 11.5px; color: var(--muted); }
+.toggle-pill {
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.14s ease;
+}
+.toggle-pill:hover { border-color: var(--fg); color: var(--fg); }
+.toggle-pill.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+
+.row-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; width: 100%; }
+.overlay-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.divider { height: 1px; background: var(--border); margin: 4px 0; }
+.custom-games-list { display: flex; flex-direction: column; gap: 5px; max-height: 90px; overflow-y: auto; }
+.custom-game-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+
+.repo-footer-link {
+  position: absolute;
+  bottom: 13px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  background: none;
+  border: none;
+  color: var(--faint);
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  cursor: pointer;
+  padding: 3px 8px;
+  border-radius: 6px;
+  transition: color 0.14s ease;
+}
+.repo-footer-link:hover { color: var(--fg); }
+
+.gh-repo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.gh-repo-name {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12px;
+  color: var(--fg);
+}
+.gh-repo-badge {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--muted);
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+}
+
+.toast {
+  position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%);
+  z-index: 30; background: var(--fg); color: var(--bg);
+  font-size: 12px; font-weight: 500; padding: 7px 16px; border-radius: 999px;
+  opacity: 0; pointer-events: none; transition: opacity 0.18s ease;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; }
+
+/* En altta boydan boya 2px yükleme çubuğu */
+.progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.progress-track.active { opacity: 1; }
+
+.progress-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 34%;
+  background: var(--fg);
+  border-radius: 2px;
+  transition: background-color 0.2s ease, width 0.2s ease;
+}
+
+.progress-track.loading .progress-bar {
+  background: var(--fg);
+  animation: progressSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.progress-track.done .progress-bar {
+  animation: none;
+  left: 0;
+  width: 100%;
+  background: #34d399;
+}
+
+@keyframes progressSweep {
+  0%   { left: -35%; width: 32%; }
+  50%  { left: 32%;  width: 44%; }
+  100% { left: 100%; width: 32%; }
+}

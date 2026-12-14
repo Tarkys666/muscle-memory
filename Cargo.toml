@@ -1,0 +1,35 @@
+[package]
+name = "muscle-memory"
+version = "0.1.0"
+edition = "2024"
+description = "Open-source Rust tool for esports players to back up, diff, and sync Windows muscle-memory settings via GitHub"
+license = "GPL-3.0-only"
+repository = "https://github.com/Tarkys666/muscle-memory"
+
+[dependencies]
+tao = "0.33"
+wry = "0.51"
+image = { version = "0.25", default-features = false, features = ["png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+directories = "6"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+base64 = "0.22"
+keyring = { version = "3", features = ["windows-native"] }
+open = "5"
+winreg = "0.55"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Accessibility",
+    "Win32_Graphics_Gdi",
+] }
+
+[build-dependencies]
+winresource = "0.1"
