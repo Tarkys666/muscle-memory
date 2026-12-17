@@ -171,6 +171,9 @@ pub struct GameConfigBundle {
     /// Gizlilik korumalı soyut yol (ör. "%STEAM_COMMON%/Rust/cfg", "%STEAM_USERDATA%/730/local/cfg")
     pub target_template: String,
     pub files: Vec<GameConfigFile>,
+    /// Steam başlatma seçenekleri (salt-okunur yedekleme & kopyalama için; sisteme yazılmaz)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch_options: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

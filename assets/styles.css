@@ -592,6 +592,32 @@ select.input option { background: #141414; color: var(--fg); }
   color: var(--faint);
 }
 
+.launch-opts-btn {
+  margin-top: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.launch-opts-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--fg);
+}
+.launch-opts-code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .toast {
   position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%);
   z-index: 30; background: var(--fg); color: var(--bg);

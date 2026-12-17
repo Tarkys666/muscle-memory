@@ -117,6 +117,7 @@ pub struct UiProfileGameDto {
     pub file_names: Vec<String>,
     pub diff_files: usize,
     pub resolved_path: Option<String>,
+    pub launch_options: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -299,6 +300,7 @@ impl AppViewModel {
                                         .collect(),
                                     diff_files,
                                     resolved_path: resolved,
+                                    launch_options: g.launch_options.clone(),
                                 }
                             })
                             .collect()

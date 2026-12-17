@@ -239,6 +239,15 @@ function openGameDirByIdx(idx) {
   }
 }
 
+function copyLaunchOptionsByIdx(idx) {
+  const p = state && state.profiles[activeIdx];
+  const g = p && p.games && p.games[idx];
+  if (g && g.launch_options && navigator.clipboard) {
+    navigator.clipboard.writeText(g.launch_options);
+    showToast(t("toast_code_copied"));
+  }
+}
+
 function renderDetail() {
   const p = state.profiles[activeIdx];
   if (!p) { goHub(); return; }
@@ -290,11 +299,15 @@ function renderDetail() {
       const openBtn = g.resolved_path
         ? `<button class="btn btn-quiet" onclick="openGameDirByIdx(${origIdx})">${escapeHtml(t("detail_open_folder"))}</button>`
         : "";
+      const launchRow = g.launch_options
+        ? `<button class="launch-opts-btn" onclick="copyLaunchOptionsByIdx(${origIdx})" title="${escapeHtml(t("device_copy_hint"))}"><span class="launch-opts-code">${escapeHtml(g.launch_options)}</span><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>`
+        : "";
       return `
         <div class="game-row">
           <div class="game-info">
             <div class="game-name">${escapeHtml(g.display_name)}</div>
             <div class="game-files">${escapeHtml(t("detail_game_files", { n: g.file_count }))} · ${escapeHtml(filesStr)}</div>
+            ${launchRow}
           </div>
           <div class="game-actions">
             <span class="diff-val"><span class="${g.diff_files > 0 ? "val-new" : "val-same"}">${escapeHtml(statusStr)}</span></span>

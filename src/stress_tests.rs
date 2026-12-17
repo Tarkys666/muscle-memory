@@ -110,6 +110,7 @@ fn sample_full_profile(variant: bool) -> ProfileData {
                         "sensitivity 2.0\n".into()
                     },
                 }],
+                launch_options: Some("-novid -freq 240".into()),
             }],
         }),
         nvidia: Some(NvidiaSettings {

@@ -1,6 +1,7 @@
 use crate::models::{CustomGameRule, GameConfigBundle, GameConfigFile, GameConfigsSettings};
 use crate::vault::slugify;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -533,6 +534,83 @@ fn read_allowed_files_in_dir(dir: &Path, specific_names: Option<&[&str]>) -> Vec
     files
 }
 
+/// `userdata/<SteamID3>/config/localconfig.vdf` içinden yalnızca `apps -> <AppID> -> LaunchOptions`
+/// değerlerini salt-okunur olarak çıkarır (sohbet/hesap verilerine dokunmaz).
+pub fn parse_steam_launch_options(vdf_content: &str) -> HashMap<String, String> {
+    let mut result = HashMap::new();
+    let mut stack: Vec<String> = Vec::new();
+    let mut pending_section: Option<String> = None;
+
+    for raw_line in vdf_content.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        if line == "{" {
+            stack.push(pending_section.take().unwrap_or_default());
+            continue;
+        }
+        if line == "}" {
+            stack.pop();
+            pending_section = None;
+            continue;
+        }
+        if let Some((k, v)) = parse_vdf_kv(line) {
+            pending_section = None;
+            if k.eq_ignore_ascii_case("LaunchOptions") && stack.len() >= 2 {
+                let app_id = &stack[stack.len() - 1];
+                let parent = &stack[stack.len() - 2];
+                let trimmed = v.trim();
+                if parent.eq_ignore_ascii_case("apps")
+                    && !app_id.is_empty()
+                    && app_id.chars().all(|c| c.is_ascii_digit())
+                    && !trimmed.is_empty()
+                {
+                    result.insert(app_id.clone(), trimmed.to_string());
+                }
+            }
+        } else if let Some(sec) = parse_vdf_single_quoted(line) {
+            pending_section = Some(sec);
+        }
+    }
+
+    result
+}
+
+/// Aktif veya seçili Steam hesabının `localconfig.vdf` dosyasından başlatma seçeneklerini okur.
+fn read_steam_launch_options(
+    steam_root: &Path,
+    preferred_steam_id3: Option<&str>,
+) -> HashMap<String, String> {
+    const MAX_LOCALCONFIG_BYTES: u64 = 16 * 1024 * 1024;
+    let userdata = steam_root.join("userdata");
+    let mut candidates: Vec<PathBuf> = Vec::new();
+
+    if let Some(pref) = preferred_steam_id3.map(str::trim).filter(|s| !s.is_empty()) {
+        candidates.push(userdata.join(pref).join("config").join("localconfig.vdf"));
+    }
+    for u in list_steam_users_in(steam_root) {
+        let p = userdata
+            .join(&u.steam_id3)
+            .join("config")
+            .join("localconfig.vdf");
+        if !candidates.contains(&p) {
+            candidates.push(p);
+        }
+    }
+
+    for path in candidates {
+        if let Ok(meta) = fs::metadata(&path)
+            && meta.is_file()
+            && meta.len() <= MAX_LOCALCONFIG_BYTES
+            && let Ok(text) = fs::read_to_string(&path)
+        {
+            return parse_steam_launch_options(&text);
+        }
+    }
+    HashMap::new()
+}
+
 /// Sistemdeki kurulu 5 e-spor oyununu + kullanıcının özel oyun kurallarını tarar.
 pub fn read_game_configs(
     custom_games: &[CustomGameRule],
@@ -541,6 +619,10 @@ pub fn read_game_configs(
 ) -> Result<GameConfigsSettings, String> {
     let mut games = Vec::new();
     let steam_root = find_steam_root();
+    let steam_launch_opts = steam_root
+        .as_ref()
+        .map(|s| read_steam_launch_options(s, preferred_steam_id3))
+        .unwrap_or_default();
     let is_enabled = |id: &str| !disabled_ids.iter().any(|d| d.eq_ignore_ascii_case(id));
 
     // 1. CS2
@@ -555,6 +637,7 @@ pub fn read_game_configs(
                 display_name: "Counter-Strike 2".into(),
                 target_template: "%STEAM_USERDATA%/730/local/cfg".into(),
                 files,
+                launch_options: steam_launch_opts.get("730").cloned(),
             });
         }
     }
@@ -571,6 +654,7 @@ pub fn read_game_configs(
                 display_name: "Rust".into(),
                 target_template: "%STEAM_COMMON%/Rust/cfg".into(),
                 files,
+                launch_options: steam_launch_opts.get("252490").cloned(),
             });
         }
     }
@@ -586,6 +670,7 @@ pub fn read_game_configs(
                 display_name: "Valorant".into(),
                 target_template: "%VALORANT_CONFIG%".into(),
                 files,
+                launch_options: None,
             });
         }
     }
@@ -608,6 +693,7 @@ pub fn read_game_configs(
                     display_name: "Apex Legends".into(),
                     target_template: "%USERPROFILE%/Saved Games/Respawn/Apex/local".into(),
                     files,
+                    launch_options: steam_launch_opts.get("1172470").cloned(),
                 });
             }
         }
@@ -630,6 +716,7 @@ pub fn read_game_configs(
                     target_template: "%APPDATA%/Battlestate Games/Escape from Tarkov/Settings"
                         .into(),
                     files,
+                    launch_options: None,
                 });
             }
         }
@@ -662,6 +749,7 @@ pub fn read_game_configs(
                         relative_name: fname.to_string(),
                         content,
                     }],
+                    launch_options: None,
                 });
             }
         } else if p.is_dir() {
@@ -672,6 +760,7 @@ pub fn read_game_configs(
                     display_name: rule.name.clone(),
                     target_template: abstract_path(&p),
                     files,
+                    launch_options: None,
                 });
             }
         }
@@ -896,5 +985,55 @@ mod tests {
             assert!(abs.starts_with("%USERPROFILE%/"), "Soyutlama başarısız: {abs}");
             assert!(!abs.to_lowercase().contains(&up.to_lowercase()));
         }
+    }
+
+    #[test]
+    fn parse_steam_launch_options_extracts_app_ids() {
+        let vdf = r#"
+"UserLocalConfigStore"
+{
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"apps"
+				{
+					"730"
+					{
+						"LastPlayed"		"1734000000"
+						"LaunchOptions"		"-novid -freq 240 +exec autoexec"
+					}
+					"252490"
+					{
+						"LaunchOptions"		"-gc.buffer 2048 -high"
+					}
+					"1172470"
+					{
+						"LaunchOptions"		"   "
+					}
+				}
+			}
+		}
+	}
+	"friends"
+	{
+		"PersonaName"		"PrivateUser"
+		"LaunchOptions"		"should-not-match-outside-apps"
+	}
+}
+"#;
+        let opts = parse_steam_launch_options(vdf);
+        assert_eq!(
+            opts.get("730").map(String::as_str),
+            Some("-novid -freq 240 +exec autoexec")
+        );
+        assert_eq!(
+            opts.get("252490").map(String::as_str),
+            Some("-gc.buffer 2048 -high")
+        );
+        assert!(!opts.contains_key("1172470"));
+        assert_eq!(opts.len(), 2);
     }
 }
