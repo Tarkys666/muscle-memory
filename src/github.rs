@@ -294,9 +294,10 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
         "<p align=\"left\"><img src=\"https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/assets/logo-vault.png\" width=\"48\" alt=\"Muscle Memory Vault\" /></p>\n\n",
     );
     out.push_str(&format!("# Muscle Memory Vault — @{owner}\n\n"));
-    out.push_str(
-        "Competitive Windows, NVIDIA, Services & Game CFG settings synced automatically with **[Muscle Memory](https://github.com/Tarkys666/muscle-memory)**.\n\n",
-    );
+    out.push_str(&format!(
+        "Competitive Windows, NVIDIA, Services & Game CFG settings synced automatically with **[Muscle Memory](https://github.com/Tarkys666/muscle-memory)** `v{}`.\n\n",
+        crate::updater::CURRENT_VERSION
+    ));
 
     if profiles.is_empty() {
         out.push_str("_No profiles synced yet._\n\n");
@@ -366,12 +367,12 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
         for (idx, p) in profiles.iter().enumerate() {
             let open_attr = if idx == 0 { " open" } else { "" };
             out.push_str(&format!(
-                "<details{open_attr}>\n<summary><strong>{}</strong></summary>\n\n",
+                "<details{open_attr}>\n<summary><strong>{}</strong></summary>\n\n<blockquote>\n\n",
                 html_escape(&p.name)
             ));
 
             // 1. Input & Display
-            out.push_str("<details>\n<summary>Input, Display &amp; Power</summary>\n\n");
+            out.push_str("<details>\n<summary><strong>Input, Display &amp; Power</strong></summary>\n\n");
             out.push_str("| Setting | Value |\n|---|---|\n");
             if let Some(ref hw) = p.hardware_note
                 && !hw.is_empty()
@@ -419,7 +420,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                 || p.audio.is_some()
                 || p.network.is_some()
             {
-                out.push_str("<details>\n<summary>Latency, Visual &amp; Network</summary>\n\n");
+                out.push_str("<details>\n<summary><strong>Latency, Visual &amp; Network</strong></summary>\n\n");
                 out.push_str("| Setting | Value |\n|---|---|\n");
                 if let Some(ref g) = p.gaming_latency {
                     out.push_str(&format!("| Xbox GameDVR | {} |\n", on_off(g.game_dvr_enabled)));
@@ -482,7 +483,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                     .collect();
                 if !shown.is_empty() {
                     out.push_str(&format!(
-                        "<details>\n<summary>NVIDIA (NVAPI DRS) ({})</summary>\n\n",
+                        "<details>\n<summary><strong>NVIDIA (NVAPI DRS)</strong> <code>{}</code></summary>\n\n",
                         shown.len()
                     ));
                     out.push_str("| Setting | Value |\n|---|---|\n");
@@ -504,7 +505,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                 && !svc.entries.is_empty()
             {
                 out.push_str(&format!(
-                    "<details>\n<summary>Windows Services ({})</summary>\n\n",
+                    "<details>\n<summary><strong>Windows Services</strong> <code>{}</code></summary>\n\n",
                     svc.entries.len()
                 ));
                 out.push_str("| Service | Startup Type |\n|---|---|\n");
@@ -525,7 +526,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                 && !gc.games.is_empty()
             {
                 out.push_str(&format!(
-                    "<details>\n<summary>Game Configs ({})</summary>\n\n",
+                    "<details>\n<summary><strong>Game Configs</strong> <code>{}</code></summary>\n\n<blockquote>\n\n",
                     gc.games.len()
                 ));
                 for g in &gc.games {
@@ -541,7 +542,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                         out.push_str(&format!("- **{}** — {}\n", md_escape(&g.display_name), files));
                     } else {
                         out.push_str(&format!(
-                            "<details>\n<summary><strong>{}</strong></summary>\n\n_Files: {}_\n\n",
+                            "<details>\n<summary><strong>{}</strong></summary>\n\n<blockquote>\n\n_Files: {}_\n\n",
                             html_escape(&g.display_name),
                             files
                         ));
@@ -552,13 +553,13 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                         render_game_category(&mut out, "Crosshair & Viewmodel", "Setting", "Value", &summary.crosshair);
                         render_game_category(&mut out, "Graphics & Video", "Setting", "Value", &summary.graphics);
                         render_game_category(&mut out, "Keyboard & Binds", "Action", "Key", &summary.keyboard);
-                        out.push_str("</details>\n\n");
+                        out.push_str("</blockquote>\n\n</details>\n\n");
                     }
                 }
-                out.push_str("\n</details>\n\n");
+                out.push_str("</blockquote>\n\n</details>\n\n");
             }
 
-            out.push_str("</details>\n\n");
+            out.push_str("</blockquote>\n\n</details>\n\n");
         }
     }
 
@@ -1369,6 +1370,7 @@ mod tests {
         assert!(md.contains("400 DPI"));
         assert!(md.contains("10/20"));
         assert!(md.contains("1440×1080 @ 144Hz"));
+        assert!(md.contains(&format!("`v{}`", crate::updater::CURRENT_VERSION)));
         assert!(md.contains("<details open>"));
     }
 
