@@ -5,6 +5,60 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const MAX_PROFILES: usize = 9;
+pub const MAX_ROLLBACK_SNAPSHOTS: usize = 10;
+pub const MAX_PROFILE_HISTORY: usize = 20;
+
+/// Atomik dosya yazımı: önce aynı dizinde `.tmp` dosyasına yazar, ardından hedefle değiştirir.
+fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Klasör oluşturulamadı ({}): {e}", parent.display()))?;
+    }
+    let tmp_name = format!(
+        "{}.{}.tmp",
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("file"),
+        std::process::id()
+    );
+    let tmp_path = path.with_file_name(tmp_name);
+    fs::write(&tmp_path, content).map_err(|e| format!("Geçici dosya yazılamadı: {e}"))?;
+    if let Err(e) = fs::rename(&tmp_path, path) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!("Atomik dosya yazımı başarısız: {e}"));
+    }
+    Ok(())
+}
+
+/// Bir klasördeki `.json` snapshot dosyalarını ad sırasına göre en yeni `max_keep` tanesini tutar.
+fn prune_old_json_files(dir: &Path, max_keep: usize) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut files: Vec<(String, PathBuf)> = entries
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            if p.extension().and_then(|s| s.to_str()) == Some("json") {
+                let name = p.file_name()?.to_string_lossy().to_string();
+                Some((name, p))
+            } else {
+                None
+            }
+        })
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, old_path) in files.into_iter().skip(max_keep) {
+        let _ = fs::remove_file(old_path);
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct RollbackEntry {
+    pub id: String,
+    pub label: String,
+    pub created_at: String,
+}
 
 /// 12 modülün her biri için kaynak profil indeksi (`None` = dahil etme).
 #[allow(dead_code)]
@@ -188,7 +242,7 @@ impl Vault {
             .map_err(|e| format!("Vault profiles klasörü oluşturulamadı: {e}"))?;
         fs::create_dir_all(root.join("history"))
             .map_err(|e| format!("Vault history klasörü oluşturulamadı: {e}"))?;
-        fs::create_dir_all(root.join("rollback"))
+        fs::create_dir_all(root.join("rollback").join("history"))
             .map_err(|e| format!("Vault rollback klasörü oluşturulamadı: {e}"))?;
         Ok(Self { root })
     }
@@ -226,18 +280,19 @@ impl Vault {
         let slug = slugify(&profile.name);
         let path = self.profiles_dir().join(format!("{slug}.json"));
 
-        // Önceki sürüm varsa yerel geçmişe kopyala
+        // Önceki sürüm varsa yerel geçmişe kopyala (en fazla MAX_PROFILE_HISTORY adet)
         if path.exists() {
             let hist_dir = self.root.join("history").join(&slug);
             let _ = fs::create_dir_all(&hist_dir);
-            let ts = Utc::now().format("%Y%m%d-%H%M%S");
+            let ts = Utc::now().format("%Y%m%d-%H%M%S-%3f");
             let hist_file = hist_dir.join(format!("{ts}.json"));
             let _ = fs::copy(&path, &hist_file);
+            prune_old_json_files(&hist_dir, MAX_PROFILE_HISTORY);
         }
 
         let json = serde_json::to_string_pretty(profile)
             .map_err(|e| format!("Profil JSON hatası: {e}"))?;
-        fs::write(&path, json).map_err(|e| format!("Profil yazılamadı: {e}"))?;
+        write_atomic(&path, &json)?;
         Ok(path)
     }
 
@@ -249,17 +304,112 @@ impl Vault {
         Ok(())
     }
 
-    /// Uygulamadan hemen önce mevcut Windows ayarlarını güvenlik yedeği olarak kaydeder.
+    /// Uygulamadan hemen önce mevcut Windows ayarlarını atomik olarak hem son rollback
+    /// slotuna hem de çoklu tarihli rollback geçmişine (son 10 işlem) kaydeder.
     pub fn save_pre_apply_rollback(&self, current: &ProfileData) -> Result<PathBuf, String> {
-        let path = self.rollback_path();
         let json = serde_json::to_string_pretty(current)
             .map_err(|e| format!("Rollback JSON hatası: {e}"))?;
-        fs::write(&path, json).map_err(|e| format!("Rollback yazılamadı: {e}"))?;
-        Ok(path)
+
+        let last_path = self.rollback_path();
+        write_atomic(&last_path, &json)?;
+
+        let hist_dir = self.rollback_history_dir();
+        let _ = fs::create_dir_all(&hist_dir);
+        let ts = Utc::now().format("%Y%m%d-%H%M%S-%3f");
+        let slug = slugify(&current.description);
+        let hist_path = hist_dir.join(format!("{ts}-{slug}.json"));
+        write_atomic(&hist_path, &json)?;
+        prune_old_json_files(&hist_dir, MAX_ROLLBACK_SNAPSHOTS);
+
+        Ok(last_path)
     }
 
     pub fn load_last_rollback(&self) -> Option<ProfileData> {
         let path = self.rollback_path();
+        let text = fs::read_to_string(path).ok()?;
+        serde_json::from_str(&text).ok()
+    }
+
+    pub fn rollback_history_dir(&self) -> PathBuf {
+        self.root.join("rollback").join("history")
+    }
+
+    /// Kayıtlı rollback noktalarını en yeniden en eskiye sıralı döndürür.
+    pub fn list_rollback_snapshots(&self) -> Vec<RollbackEntry> {
+        #[derive(serde::Deserialize)]
+        struct RollbackMeta {
+            #[serde(default)]
+            description: String,
+            #[serde(default)]
+            updated_at: String,
+        }
+
+        let mut list = Vec::new();
+        let hist_dir = self.rollback_history_dir();
+        if let Ok(entries) = fs::read_dir(&hist_dir) {
+            let mut files: Vec<(String, PathBuf)> = entries
+                .flatten()
+                .filter_map(|e| {
+                    let p = e.path();
+                    if p.extension().and_then(|s| s.to_str()) == Some("json") {
+                        let id = p.file_name()?.to_string_lossy().to_string();
+                        Some((id, p))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            files.sort_by(|a, b| b.0.cmp(&a.0));
+            for (id, p) in files {
+                if let Ok(txt) = fs::read_to_string(&p)
+                    && let Ok(meta) = serde_json::from_str::<RollbackMeta>(&txt)
+                {
+                    list.push(RollbackEntry {
+                        id,
+                        label: if meta.description.trim().is_empty() {
+                            "Pre-apply".to_string()
+                        } else {
+                            meta.description
+                        },
+                        created_at: meta.updated_at,
+                    });
+                }
+            }
+        }
+
+        if list.is_empty()
+            && let Ok(txt) = fs::read_to_string(self.rollback_path())
+            && let Ok(meta) = serde_json::from_str::<RollbackMeta>(&txt)
+        {
+            list.push(RollbackEntry {
+                id: "last_before_apply.json".to_string(),
+                label: if meta.description.trim().is_empty() {
+                    "Pre-apply".to_string()
+                } else {
+                    meta.description
+                },
+                created_at: meta.updated_at,
+            });
+        }
+
+        list
+    }
+
+    /// Belirli bir rollback snapshot'ını path-traversal korumalı olarak yükler.
+    pub fn load_rollback_by_id(&self, id: &str) -> Option<ProfileData> {
+        if id.is_empty()
+            || !id.ends_with(".json")
+            || id.contains('/')
+            || id.contains('\\')
+            || id.contains("..")
+        {
+            return None;
+        }
+        let path = if id == "last_before_apply.json" {
+            self.rollback_path()
+        } else {
+            self.rollback_history_dir().join(id)
+        };
         let text = fs::read_to_string(path).ok()?;
         serde_json::from_str(&text).ok()
     }
@@ -298,7 +448,10 @@ pub enum PendingAdminAction {
         profile_name: String,
         selection: crate::models::ModuleSelection,
     },
-    Rollback,
+    Rollback {
+        #[serde(default)]
+        id: Option<String>,
+    },
 }
 
 #[cfg(test)]
@@ -357,7 +510,7 @@ mod tests {
         assert_eq!(rb.mouse.unwrap().speed, 10);
 
         // Pending admin action tek seferlik okunup silinmeli
-        let pending = PendingAdminAction::Rollback;
+        let pending = PendingAdminAction::Rollback { id: None };
         vault.save_pending_action(&pending).unwrap();
         assert!(vault.take_pending_action().is_some());
         assert!(vault.take_pending_action().is_none());
@@ -512,6 +665,71 @@ mod tests {
         )
         .unwrap();
         assert!(vault.load_last_rollback().is_none());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn multi_rollback_history_prunes_and_blocks_traversal() {
+        let tmp = std::env::temp_dir().join(format!(
+            "kas_hafizasi_rb_multi_{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let vault = Vault::open(Some(&tmp.to_string_lossy())).unwrap();
+
+        for i in 0..14u32 {
+            let mut snap = ProfileData {
+                name: "pre-apply".into(),
+                description: format!("Before 'Profile {i}'"),
+                updated_at: Utc::now().to_rfc3339(),
+                schema_version: 2,
+                hardware_note: None,
+                mouse: Some(MouseSettings {
+                    speed: 1 + (i % 20),
+                    enhance_pointer_precision: false,
+                    wheel_scroll_lines: 3,
+                    swap_buttons: false,
+                    smooth_x_curve: None,
+                    smooth_y_curve: None,
+                }),
+                keyboard: None,
+                display: None,
+                power: None,
+                gaming_latency: None,
+                visual_focus: None,
+                audio: None,
+                network: None,
+                services: None,
+                game_configs: None,
+                nvidia: None,
+                startup: None,
+            };
+            snap.updated_at = Utc::now().to_rfc3339();
+            vault.save_pre_apply_rollback(&snap).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+
+        let snaps = vault.list_rollback_snapshots();
+        assert_eq!(snaps.len(), MAX_ROLLBACK_SNAPSHOTS);
+        assert_eq!(snaps[0].label, "Before 'Profile 13'");
+        assert_eq!(snaps[MAX_ROLLBACK_SNAPSHOTS - 1].label, "Before 'Profile 4'");
+
+        let oldest_kept = vault
+            .load_rollback_by_id(&snaps[MAX_ROLLBACK_SNAPSHOTS - 1].id)
+            .expect("oldest kept snapshot should load");
+        assert_eq!(oldest_kept.mouse.as_ref().unwrap().speed, 5);
+
+        // Path traversal / geçersiz kimlik koruması
+        assert!(vault.load_rollback_by_id("").is_none());
+        assert!(vault.load_rollback_by_id("../last_before_apply.json").is_none());
+        assert!(vault.load_rollback_by_id("a/b.json").is_none());
+        assert!(vault.load_rollback_by_id("a\\b.json").is_none());
+        assert!(vault.load_rollback_by_id("not-json.txt").is_none());
+
+        // Geçici .tmp dosyası kalmamış olmalı
+        for entry in fs::read_dir(vault.rollback_history_dir()).unwrap().flatten() {
+            assert!(!entry.file_name().to_string_lossy().ends_with(".tmp"));
+        }
 
         let _ = fs::remove_dir_all(&tmp);
     }

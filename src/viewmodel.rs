@@ -2,7 +2,7 @@ use crate::github::{self, DeviceCodeResponse, DevicePollStatus};
 use crate::logger;
 use crate::models::{AppConfig, CustomGameRule, HardwareNote, ModuleSelection, ProfileData};
 use crate::updater::{self, UpdateInfo};
-use crate::vault::{self, MAX_PROFILES, PendingAdminAction, Vault};
+use crate::vault::{self, MAX_PROFILES, PendingAdminAction, RollbackEntry, Vault};
 use crate::win_settings;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -65,7 +65,10 @@ pub enum IpcCmd {
         index: usize,
         selection: ModuleSelection,
     },
-    Rollback,
+    Rollback {
+        #[serde(default)]
+        id: Option<String>,
+    },
     RefreshSystem,
     MinimizeWindow,
     CloseWindow,
@@ -93,6 +96,7 @@ pub struct UiStateDto {
     pub github_repo_private: bool,
     pub is_admin: bool,
     pub has_rollback: bool,
+    pub rollback_snapshots: Vec<RollbackEntry>,
     pub custom_vault_path: Option<String>,
     pub custom_games: Vec<CustomGameRule>,
     pub steam_users: Vec<win_settings::game_configs::SteamUser>,
@@ -337,6 +341,7 @@ impl AppViewModel {
             })
             .collect();
 
+        let rollback_snapshots = self.vault.list_rollback_snapshots();
         UiStateDto {
             screen,
             device_code: self.device_flow.as_ref().map(|d| d.user_code.clone()),
@@ -345,7 +350,8 @@ impl AppViewModel {
             github_repo_name: self.config.github_repo_name.clone(),
             github_repo_private: self.config.github_repo_private,
             is_admin: self.is_admin,
-            has_rollback: self.vault.load_last_rollback().is_some(),
+            has_rollback: !rollback_snapshots.is_empty(),
+            rollback_snapshots,
             custom_vault_path: self.config.custom_vault_path.clone(),
             custom_games: self.config.custom_games.clone(),
             steam_users: win_settings::game_configs::list_steam_users(),
@@ -510,20 +516,26 @@ impl AppViewModel {
                     self.execute_apply(&prof, selection, &mut fx);
                 }
             }
-            IpcCmd::Rollback => {
-                if let Some(rb) = self.vault.load_last_rollback() {
+            IpcCmd::Rollback { id } => {
+                let rb = match id.as_deref() {
+                    Some(sid) if !sid.trim().is_empty() => self.vault.load_rollback_by_id(sid),
+                    _ => self.vault.load_last_rollback(),
+                };
+                if let Some(rb) = rb {
                     if !self.is_admin
                         && win_settings::needs_admin_for_apply(
                             &self.current_system,
                             &rb,
                             ModuleSelection::default(),
                         )
-                        && self.request_uac_and_save(PendingAdminAction::Rollback)
+                        && self.request_uac_and_save(PendingAdminAction::Rollback { id })
                     {
                         fx.push(UiEffect::Exit);
                         return fx;
                     }
                     self.execute_rollback(&rb, &mut fx);
+                } else {
+                    fx.push(UiEffect::Toast("Geri alma kaydı bulunamadı.".into()));
                 }
             }
             IpcCmd::RefreshSystem => {
@@ -829,8 +841,30 @@ impl AppViewModel {
             "Profil uygulanıyor: '{}' (admin={}, all_steam={})",
             prof.name, self.is_admin, self.config.apply_to_all_steam_users
         ));
-        if let Ok(cur) = self.capture_system("pre-apply", "Otomatik rollback", None) {
-            let _ = self.vault.save_pre_apply_rollback(&cur);
+        let pre_apply_label = format!("Before '{}'", prof.name);
+        match self.capture_system("pre-apply", &pre_apply_label, None) {
+            Ok(cur) => {
+                if let Err(e) = self.vault.save_pre_apply_rollback(&cur) {
+                    logger::error(&format!(
+                        "Rollback yedeği diske yazılamadı, uygulama iptal edildi: {e}"
+                    ));
+                    fx.push(UiEffect::Progress("idle"));
+                    fx.push(UiEffect::Toast(format!(
+                        "Güvenlik yedeği alınamadığı için uygulama iptal edildi: {e}"
+                    )));
+                    return;
+                }
+            }
+            Err(e) => {
+                logger::error(&format!(
+                    "Rollback için mevcut sistem yakalanamadı, uygulama iptal edildi: {e}"
+                ));
+                fx.push(UiEffect::Progress("idle"));
+                fx.push(UiEffect::Toast(format!(
+                    "Güvenlik yedeği alınamadığı için uygulama iptal edildi: {e}"
+                )));
+                return;
+            }
         }
         let errs = win_settings::apply_profile(
             prof,
@@ -937,8 +971,12 @@ impl AppViewModel {
                     self.execute_apply(&prof, selection, fx);
                 }
             }
-            PendingAdminAction::Rollback => {
-                if let Some(rb) = self.vault.load_last_rollback() {
+            PendingAdminAction::Rollback { id } => {
+                let rb = match id.as_deref() {
+                    Some(sid) if !sid.trim().is_empty() => self.vault.load_rollback_by_id(sid),
+                    _ => self.vault.load_last_rollback(),
+                };
+                if let Some(rb) = rb {
                     self.execute_rollback(&rb, fx);
                 }
             }

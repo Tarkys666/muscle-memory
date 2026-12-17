@@ -173,6 +173,7 @@ function render() {
 
   renderGitHubOverlay();
   renderSettingsOverlay();
+  renderRollbackOverlay();
 }
 
 function renderHub() {
@@ -544,6 +545,54 @@ function addCustomGame() {
   document.getElementById("cgName").value = "";
   document.getElementById("cgPath").value = "";
   send({ cmd: "add_custom_game", name, path });
+}
+
+function openRollbackOverlay() {
+  renderRollbackOverlay();
+  openOverlay("rollbackOverlay");
+}
+
+function formatRollbackTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function renderRollbackOverlay() {
+  const list = document.getElementById("rollbackList");
+  if (!list || !state) return;
+  const snaps = state.rollback_snapshots || [];
+  if (snaps.length === 0) {
+    list.innerHTML = "";
+    return;
+  }
+  list.innerHTML = snaps.map((s, idx) => `
+    <div class="rollback-row">
+      <div class="rollback-info">
+        <div class="rollback-label">${escapeHtml(s.label)}</div>
+        <div class="rollback-time">${escapeHtml(formatRollbackTime(s.created_at))}</div>
+      </div>
+      <button class="btn ${idx === 0 ? "btn-primary" : ""}" onclick="confirmRollback(${idx})">${escapeHtml(t("hub_rollback"))}</button>
+    </div>
+  `).join("");
+}
+
+function confirmRollback(idx) {
+  const snaps = (state && state.rollback_snapshots) || [];
+  const snap = snaps[idx];
+  closeOverlays();
+  if (snap && snap.id) {
+    send({ cmd: "rollback", id: snap.id });
+  } else {
+    send({ cmd: "rollback" });
+  }
 }
 
 function copyDeviceCode() {

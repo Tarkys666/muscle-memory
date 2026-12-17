@@ -60,7 +60,7 @@
 
       <div class="hub-actions">
         <button class="btn btn-primary" id="hubNewBtn" onclick="openCreateOverlay()" data-i18n="hub_new_profile">+ Yeni Profil</button>
-        <button class="btn btn-quiet" id="rollbackBtn" style="display:none" onclick="send({cmd:'rollback'})" data-i18n="hub_rollback">Geri Al</button>
+        <button class="btn btn-quiet" id="rollbackBtn" style="display:none" onclick="openRollbackOverlay()" data-i18n="hub_rollback">Geri Al</button>
       </div>
       <div class="hub-limit" id="hubLimit">0 / 9</div>
     </div>
@@ -156,6 +156,17 @@
       <div class="overlay-actions" style="justify-content:center; margin-top:8px;">
         <button class="btn" onclick="closeOverlays()" data-i18n="btn_cancel">İptal</button>
         <button class="btn btn-primary" onclick="confirmDelete()" data-i18n="delete_confirm">Evet, Sil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: GERİ ALMA GEÇMİŞİ -->
+  <div class="overlay" id="rollbackOverlay">
+    <div class="overlay-inner" style="max-width:440px;">
+      <div class="overlay-title" data-i18n="hub_rollback">Geri Al</div>
+      <div class="rollback-list" id="rollbackList"></div>
+      <div class="overlay-actions">
+        <button class="btn" onclick="closeOverlays()" data-i18n="btn_cancel">İptal</button>
       </div>
     </div>
   </div>
