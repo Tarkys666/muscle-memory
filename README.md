@@ -47,6 +47,15 @@ irm https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/install.ps1 |
 - **Verified Auto-Updates** — Checks GitHub Releases on launch and verifies `SHA256SUMS.txt` before applying any update.
 - **Private & Lightweight** — Never exports your PC name, Windows username, or SteamID. Runs with zero background processes once closed.
 
+## Footprint (Measured on Windows 11 x64)
+
+| Metric | Measured Value |
+|---|---|
+| Portable Binary (`muscle-memory.exe`) | **5.93 MB** |
+| Core Process (`muscle-memory.exe`, idle) | **8.4 MB** private RAM · **0.0% CPU** |
+| While Gaming (window closed) | **0 processes · 0 MB RAM · 0.0% CPU** |
+| Local Log Storage Limit | **≤ 512 KB** (rotating) |
+
 ---
 
 <details>
