@@ -496,8 +496,16 @@ impl AppViewModel {
                 logger::info(&format!("Profil silindi: '{name}'"));
                 self.reload_profiles();
                 fx.push(UiEffect::PushState);
-                fx.push(UiEffect::Progress("done"));
-                fx.push(UiEffect::Toast(format!("'{name}' silindi.")));
+                if self.has_token && self.config.github_username.is_some() {
+                    fx.push(UiEffect::Progress("loading"));
+                    fx.push(UiEffect::Toast(format!(
+                        "'{name}' silindi, GitHub güncelleniyor..."
+                    )));
+                    self.delete_remote_profile(name);
+                } else {
+                    fx.push(UiEffect::Progress("done"));
+                    fx.push(UiEffect::Toast(format!("'{name}' silindi.")));
+                }
             }
             IpcCmd::ApplyProfile { index, selection } => {
                 if let Some(prof) = self.profiles.get(index).cloned() {
@@ -1073,6 +1081,32 @@ impl AppViewModel {
 
         std::thread::spawn(move || {
             let _ = github::update_vault_readme(&token, &owner, &repo, &all_profiles);
+        });
+    }
+
+    fn delete_remote_profile(&self, profile_name: String) {
+        let Some(token) = github::load_token() else {
+            return;
+        };
+        let Some(owner) = self.config.github_username.clone() else {
+            return;
+        };
+        let repo = self.config.github_repo_name.clone();
+        let all_profiles = self.profiles.clone();
+        let proxy = self.proxy.clone();
+
+        std::thread::spawn(move || {
+            match github::delete_profile(&token, &owner, &repo, &profile_name) {
+                Ok(()) => {
+                    let _ = github::update_vault_readme(&token, &owner, &repo, &all_profiles);
+                    let _ = proxy.send_event(AppEvent::Bg(BgMessage::Toast(format!(
+                        "'{profile_name}' GitHub'dan da silindi."
+                    ))));
+                }
+                Err(e) => {
+                    let _ = proxy.send_event(AppEvent::Bg(BgMessage::Toast(e)));
+                }
+            }
         });
     }
 

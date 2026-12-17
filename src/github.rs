@@ -1122,6 +1122,64 @@ pub fn push_profile(
     Ok(())
 }
 
+#[derive(Serialize)]
+struct DeleteContentBody<'a> {
+    message: &'a str,
+    sha: String,
+}
+
+/// GitHub vault reposundaki `profiles/<slug>.json` dosyasını siler (zaten yoksa sessizce Ok döner).
+pub fn delete_profile(
+    token: &str,
+    owner: &str,
+    repo_name: &str,
+    profile_name: &str,
+) -> Result<(), String> {
+    let client = http_client()?;
+    let slug = slugify(profile_name);
+    let url = format!("https://api.github.com/repos/{owner}/{repo_name}/contents/profiles/{slug}.json");
+
+    let get_resp = client
+        .get(&url)
+        .headers(api_headers(Some(token))?)
+        .send()
+        .map_err(|e| format!("Silinecek profil kontrol edilemedi: {}", format_req_err(&e)))?;
+
+    if get_resp.status().as_u16() == 404 {
+        return Ok(());
+    }
+    if !get_resp.status().is_success() {
+        let status = get_resp.status();
+        let text = get_resp.text().unwrap_or_default();
+        return Err(format!("GitHub profil okuma hatası ({status}): {text}"));
+    }
+
+    let item: ContentItem = get_resp
+        .json()
+        .map_err(|e| format!("Profil SHA okunamadı: {e}"))?;
+
+    let msg = format!("Profil silindi: {profile_name}");
+    let body = DeleteContentBody {
+        message: &msg,
+        sha: item.sha,
+    };
+
+    let del_resp = client
+        .delete(&url)
+        .headers(api_headers(Some(token))?)
+        .json(&body)
+        .send()
+        .map_err(|e| format!("Profil GitHub'dan silinemedi: {}", format_req_err(&e)))?;
+
+    if !del_resp.status().is_success() && del_resp.status().as_u16() != 404 {
+        let status = del_resp.status();
+        let text = del_resp.text().unwrap_or_default();
+        return Err(format!("GitHub silme hatası ({status}): {text}"));
+    }
+
+    Ok(())
+}
+
 /// Kendi reposundan veya başka bir oyuncunun PUBLIC reposundan (token=None ile) tüm profilleri çeker.
 pub fn pull_all_profiles(
     token: Option<&str>,
