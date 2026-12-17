@@ -71,8 +71,9 @@ struct CreateRepoBody<'a> {
 }
 
 #[derive(Debug, Serialize)]
-struct UpdateRepoVisibilityBody {
+struct UpdateRepoVisibilityBody<'a> {
     private: bool,
+    visibility: &'a str,
 }
 
 #[derive(Debug, Serialize)]
@@ -86,8 +87,22 @@ struct PutContentBody<'a> {
 fn http_client() -> Result<Client, String> {
     Client::builder()
         .user_agent(APP_USER_AGENT)
+        .http1_only()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(25))
         .build()
-        .map_err(|e| format!("HTTP istemcisi başlatılamadı: {e}"))
+        .map_err(|e| format!("HTTP istemcisi başlatılamadı: {}", format_req_err(&e)))
+}
+
+fn format_req_err(e: &reqwest::Error) -> String {
+    use std::error::Error;
+    let mut parts = vec![e.to_string()];
+    let mut src = e.source();
+    while let Some(s) = src {
+        parts.push(s.to_string());
+        src = s.source();
+    }
+    parts.join(" -> ")
 }
 
 fn api_headers(token: Option<&str>) -> Result<HeaderMap, String> {
@@ -96,6 +111,10 @@ fn api_headers(token: Option<&str>) -> Result<HeaderMap, String> {
     headers.insert(
         ACCEPT,
         HeaderValue::from_static("application/vnd.github+json"),
+    );
+    headers.insert(
+        "X-GitHub-Api-Version",
+        HeaderValue::from_static("2022-11-28"),
     );
     if let Some(t) = token {
         let val = HeaderValue::from_str(&format!("Bearer {t}"))
@@ -631,21 +650,36 @@ pub fn set_repo_visibility(
 ) -> Result<(), String> {
     let client = http_client()?;
     let url = format!("https://api.github.com/repos/{owner}/{repo_name}");
-    let resp = client
-        .patch(&url)
-        .headers(api_headers(Some(token))?)
-        .json(&UpdateRepoVisibilityBody {
-            private: is_private,
-        })
-        .send()
-        .map_err(|e| format!("Repo görünürlüğü değiştirilemedi: {e}"))?;
+    let body = UpdateRepoVisibilityBody {
+        private: is_private,
+        visibility: if is_private { "private" } else { "public" },
+    };
 
-    if !resp.status().is_success() {
-        let status = resp.status();
-        let text = resp.text().unwrap_or_default();
-        return Err(format!("Görünürlük hatası ({status}): {text}"));
+    let mut last_err = String::new();
+    for attempt in 0..2 {
+        match client
+            .patch(&url)
+            .headers(api_headers(Some(token))?)
+            .json(&body)
+            .send()
+        {
+            Ok(resp) => {
+                if !resp.status().is_success() {
+                    let status = resp.status();
+                    let text = resp.text().unwrap_or_default();
+                    return Err(format!("Görünürlük hatası ({status}): {text}"));
+                }
+                return Ok(());
+            }
+            Err(e) => {
+                last_err = format!("Repo görünürlüğü değiştirilemedi: {}", format_req_err(&e));
+                if attempt == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(600));
+                }
+            }
+        }
     }
-    Ok(())
+    Err(last_err)
 }
 
 // --- Tek Tıkla Push & Pull ---

@@ -37,6 +37,7 @@ const LOADING_CMDS = new Set([
   "toggle_visibility",
   "login_pat",
   "start_device_flow",
+  "install_update",
 ]);
 
 const MAX_PROFILES = 9;
@@ -188,6 +189,16 @@ function renderHub() {
     ? `@${state.github_username} · ${state.github_repo_private ? "Private" : "Public"}`
     : t("hub_connect_github");
 
+  const updBtn = document.getElementById("updateBtn");
+  if (updBtn) {
+    if (state.available_update) {
+      updBtn.textContent = `v${state.available_update.latest_version} ↑`;
+      updBtn.style.display = "inline-flex";
+    } else {
+      updBtn.style.display = "none";
+    }
+  }
+
   list.innerHTML = state.profiles.map((p, idx) => {
     const meta = p.diff_count > 0 ? t("hub_diff_count", { n: p.diff_count }) : t("hub_same");
     return `
@@ -306,7 +317,7 @@ function renderDetail() {
   list.innerHTML = rows.map(r => `
     <div class="diff-row">
       <span class="diff-cat">${escapeHtml(translateModuleName(r.module))}</span>
-      <span class="diff-field">${escapeHtml(r.field)}</span>
+      <span class="diff-field">${escapeHtml(translateDiffField(r.field))}</span>
       <div class="diff-val">
         <span class="val-old">${escapeHtml(translateDiffValue(r.current))}</span>
         <span class="val-old">→</span>

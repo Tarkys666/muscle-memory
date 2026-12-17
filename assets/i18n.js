@@ -83,6 +83,36 @@ function translateModuleName(backendLabel) {
   return key ? t(key) : backendLabel;
 }
 
+function translateDiffField(field) {
+  if (activeLang === "tr") return field;
+  const map = {
+    "İşaretçi Hızı (1-20)": "Pointer Speed (1-20)",
+    "İvme (EPP)": "Acceleration (EPP)",
+    "Tekerlek Satır": "Wheel Scroll Lines",
+    "Tuş Takas": "Swap Mouse Buttons",
+    "Fare Eğrisi (SmoothMouse)": "Mouse Curve (SmoothMouse)",
+    "Tekrar Gecikmesi": "Repeat Delay",
+    "Tekrar Hızı": "Repeat Speed",
+    "Yapışkan Tuşlar (StickyKeys)": "StickyKeys",
+    "Filtre Tuşları (FilterKeys)": "FilterKeys",
+    "Çözünürlük": "Resolution",
+    "Yenileme Hızı": "Refresh Rate",
+    "DPI Ölçek": "DPI Scale",
+    "Aktif Güç Planı": "Active Power Plan",
+    "Oyun Modu (Game Mode)": "Game Mode",
+    "HAGS (GPU Zamanlama)": "HAGS (GPU Scheduling)",
+    "Xbox GameDVR / Kayıt": "Xbox GameDVR / Capture",
+    "Tam Ekran İyileştirme (FSO)": "Fullscreen Optimizations (FSO)",
+    "Saydamlık": "Transparency",
+    "Animasyonlar": "Animations",
+    "Bildirimler": "Notifications",
+    "USB Seçici Askıya Alma (AC)": "USB Selective Suspend (AC)",
+    "İletişim Sesi Kısma": "Communications Ducking",
+    "Nagle (TCPNoDelay)": "Nagle (TCPNoDelay)",
+  };
+  return map[field] || field;
+}
+
 function translateDiffValue(val) {
   if (activeLang === "tr") return val;
   const map = {

@@ -1,6 +1,7 @@
 use crate::github::{self, DeviceCodeResponse, DevicePollStatus};
 use crate::logger;
 use crate::models::{AppConfig, CustomGameRule, HardwareNote, ModuleSelection, ProfileData};
+use crate::updater::{self, UpdateInfo};
 use crate::vault::{self, MAX_PROFILES, PendingAdminAction, Vault};
 use crate::win_settings;
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,8 @@ pub enum BgMessage {
         source: String,
     },
     VisibilityUpdated(bool),
+    UpdateAvailable(UpdateInfo),
+    UpdateReadyToRestart,
 }
 
 /// ViewModel -> View Host tek yönlü yan etkiler (WebView / Window bağımlılığı ViewModel'e sızmaz).
@@ -77,6 +80,7 @@ pub enum IpcCmd {
     SetSteamUser { steam_id3: Option<String> },
     SetApplyAllSteamUsers { enabled: bool },
     SetLanguage { language: String },
+    InstallUpdate,
 }
 
 #[derive(Serialize)]
@@ -95,6 +99,7 @@ pub struct UiStateDto {
     pub preferred_steam_id3: Option<String>,
     pub apply_to_all_steam_users: bool,
     pub language: String,
+    pub available_update: Option<UpdateInfo>,
     pub profiles: Vec<UiProfileDto>,
 }
 
@@ -157,11 +162,19 @@ pub struct AppViewModel {
     is_admin: bool,
     device_flow: Option<DeviceCodeResponse>,
     poll_cancel: Option<Arc<AtomicBool>>,
+    available_update: Option<UpdateInfo>,
     proxy: EventLoopProxy<AppEvent>,
 }
 
 impl AppViewModel {
     pub fn new(proxy: EventLoopProxy<AppEvent>) -> Self {
+        // Önceki güncellemeden kalan .old yedeği varsa sessizce temizle
+        if let Ok(cur) = std::env::current_exe() {
+            let mut old = cur.as_os_str().to_os_string();
+            old.push(".old");
+            let _ = std::fs::remove_file(old);
+        }
+
         let mut config = vault::load_config();
         if config.github_client_id.trim().is_empty() {
             config.github_client_id = github::DEFAULT_GITHUB_CLIENT_ID.to_string();
@@ -194,12 +207,14 @@ impl AppViewModel {
             is_admin,
             device_flow: None,
             poll_cancel: None,
+            available_update: None,
             proxy,
         };
 
         if vm.has_token && vm.config.github_username.is_some() {
             vm.pull_own_repo();
         }
+        vm.check_for_updates();
 
         vm
     }
@@ -336,6 +351,7 @@ impl AppViewModel {
             preferred_steam_id3: self.config.preferred_steam_id3.clone(),
             apply_to_all_steam_users: self.config.apply_to_all_steam_users,
             language: self.config.language.clone(),
+            available_update: self.available_update.clone(),
             profiles,
         }
     }
@@ -610,6 +626,27 @@ impl AppViewModel {
                 let _ = vault::save_config(&self.config);
                 fx.push(UiEffect::PushState);
             }
+            IpcCmd::InstallUpdate => {
+                if let Some(info) = self.available_update.clone() {
+                    let proxy = self.proxy.clone();
+                    logger::info(&format!(
+                        "Güncelleme başlatıldı: v{} -> v{}",
+                        info.current_version, info.latest_version
+                    ));
+                    std::thread::spawn(move || {
+                        match updater::download_verify_and_apply(&info) {
+                            Ok(()) => {
+                                let _ = proxy
+                                    .send_event(AppEvent::Bg(BgMessage::UpdateReadyToRestart));
+                            }
+                            Err(e) => {
+                                logger::error(&format!("Güncelleme hatası: {e}"));
+                                let _ = proxy.send_event(AppEvent::Bg(BgMessage::Toast(e)));
+                            }
+                        }
+                    });
+                }
+            }
         }
         fx
     }
@@ -715,6 +752,19 @@ impl AppViewModel {
                 fx.push(UiEffect::Progress("done"));
                 let lbl = if is_private { "Private" } else { "Public" };
                 fx.push(UiEffect::Toast(format!("Depo görünürlüğü: {lbl}")));
+            }
+            BgMessage::UpdateAvailable(info) => {
+                logger::info(&format!(
+                    "Yeni sürüm bulundu: v{} (mevcut v{})",
+                    info.latest_version, info.current_version
+                ));
+                self.available_update = Some(info);
+                fx.push(UiEffect::PushState);
+            }
+            BgMessage::UpdateReadyToRestart => {
+                logger::info("Güncelleme doğrulandı, yeniden başlatılıyor...");
+                self.cancel_polling();
+                fx.push(UiEffect::Exit);
             }
         }
         fx
@@ -992,6 +1042,15 @@ impl AppViewModel {
         });
     }
 
+    fn check_for_updates(&self) {
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || {
+            if let Ok(Some(info)) = updater::check_latest_release() {
+                let _ = proxy.send_event(AppEvent::Bg(BgMessage::UpdateAvailable(info)));
+            }
+        });
+    }
+
     fn pull_own_repo(&self) {
         let Some(token) = github::load_token() else {
             return;
@@ -1095,6 +1154,7 @@ mod tests {
             r#"{"cmd":"set_steam_user","steam_id3":null}"#,
             r#"{"cmd":"set_apply_all_steam_users","enabled":true}"#,
             r#"{"cmd":"set_language","language":"en"}"#,
+            r#"{"cmd":"install_update"}"#,
         ];
 
         for raw in payloads {

@@ -6,6 +6,7 @@ mod models;
 #[cfg(test)]
 mod stress_tests;
 mod ui;
+mod updater;
 mod vault;
 mod viewmodel;
 mod win_settings;
