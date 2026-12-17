@@ -371,7 +371,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
             ));
 
             // 1. Input & Display
-            out.push_str("### Input, Display & Power\n\n");
+            out.push_str("<details>\n<summary>Input, Display &amp; Power</summary>\n\n");
             out.push_str("| Setting | Value |\n|---|---|\n");
             if let Some(ref hw) = p.hardware_note
                 && !hw.is_empty()
@@ -411,7 +411,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                     out.push_str(&format!("| Hardware-Accelerated GPU Scheduling (HAGS) | {} |\n", on_off(hags)));
                 }
             }
-            out.push('\n');
+            out.push_str("\n</details>\n\n");
 
             // 2. Latency, Visual, Audio & Network
             if p.gaming_latency.is_some()
@@ -419,7 +419,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                 || p.audio.is_some()
                 || p.network.is_some()
             {
-                out.push_str("### Latency, Visual & Network\n\n");
+                out.push_str("<details>\n<summary>Latency, Visual &amp; Network</summary>\n\n");
                 out.push_str("| Setting | Value |\n|---|---|\n");
                 if let Some(ref g) = p.gaming_latency {
                     out.push_str(&format!("| Xbox GameDVR | {} |\n", on_off(g.game_dvr_enabled)));
@@ -468,7 +468,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                         out.push_str(&format!("| SystemResponsiveness | {sr}% |\n"));
                     }
                 }
-                out.push('\n');
+                out.push_str("\n</details>\n\n");
             }
 
             // 3. NVIDIA (NVAPI DRS)
@@ -481,7 +481,10 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                     .filter(|e| nvidia::is_allowed_drs_id(e.setting_id))
                     .collect();
                 if !shown.is_empty() {
-                    out.push_str("### NVIDIA (NVAPI DRS)\n\n");
+                    out.push_str(&format!(
+                        "<details>\n<summary>NVIDIA (NVAPI DRS) ({})</summary>\n\n",
+                        shown.len()
+                    ));
                     out.push_str("| Setting | Value |\n|---|---|\n");
                     for e in shown {
                         let val = nvidia::format_drs_value(e.setting_id, e.value, e.is_user_defined)
@@ -492,7 +495,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                             .replace("(Varsayılan)", "(Default)");
                         out.push_str(&format!("| {} | {} |\n", md_escape(&e.label), md_escape(&val)));
                     }
-                    out.push('\n');
+                    out.push_str("\n</details>\n\n");
                 }
             }
 
@@ -500,7 +503,10 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
             if let Some(ref svc) = p.services
                 && !svc.entries.is_empty()
             {
-                out.push_str("### Windows Services\n\n");
+                out.push_str(&format!(
+                    "<details>\n<summary>Windows Services ({})</summary>\n\n",
+                    svc.entries.len()
+                ));
                 out.push_str("| Service | Startup Type |\n|---|---|\n");
                 for e in &svc.entries {
                     let st = match e.start_type {
@@ -511,14 +517,17 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                     };
                     out.push_str(&format!("| `{}` | {st} |\n", md_escape(&e.name)));
                 }
-                out.push('\n');
+                out.push_str("\n</details>\n\n");
             }
 
             // 5. Game Configs
             if let Some(ref gc) = p.game_configs
                 && !gc.games.is_empty()
             {
-                out.push_str("### Game Configs\n\n");
+                out.push_str(&format!(
+                    "<details>\n<summary>Game Configs ({})</summary>\n\n",
+                    gc.games.len()
+                ));
                 for g in &gc.games {
                     let files = g
                         .files
@@ -532,8 +541,8 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                         out.push_str(&format!("- **{}** — {}\n", md_escape(&g.display_name), files));
                     } else {
                         out.push_str(&format!(
-                            "#### {}\n\n_Files: {}_\n\n",
-                            md_escape(&g.display_name),
+                            "<details>\n<summary><strong>{}</strong></summary>\n\n_Files: {}_\n\n",
+                            html_escape(&g.display_name),
                             files
                         ));
                         if let Some(lo) = launch_opt {
@@ -543,9 +552,10 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                         render_game_category(&mut out, "Crosshair & Viewmodel", "Setting", "Value", &summary.crosshair);
                         render_game_category(&mut out, "Graphics & Video", "Setting", "Value", &summary.graphics);
                         render_game_category(&mut out, "Keyboard & Binds", "Action", "Key", &summary.keyboard);
+                        out.push_str("</details>\n\n");
                     }
                 }
-                out.push('\n');
+                out.push_str("\n</details>\n\n");
             }
 
             out.push_str("</details>\n\n");
@@ -621,12 +631,15 @@ fn render_game_category(
     if rows.is_empty() {
         return;
     }
-    out.push_str(&format!("**{title}**\n\n"));
+    out.push_str(&format!(
+        "<details>\n<summary>{}</summary>\n\n",
+        html_escape(title)
+    ));
     out.push_str(&format!("| {col1} | {col2} |\n|---|---|\n"));
     for (k, v) in rows {
         out.push_str(&format!("| {} | `{}` |\n", md_escape(k), md_escape(v)));
     }
-    out.push('\n');
+    out.push_str("\n</details>\n\n");
 }
 
 /// Satırdan `key` ve `value` çiftini çıkarır (VCFG/VDF, Source CFG, INI `=`, JSON `:` destekli).
@@ -1357,20 +1370,20 @@ mod tests {
         };
 
         let md = build_vault_readme("Tarkys666", &[p]);
-        assert!(md.contains("#### Counter-Strike 2"));
+        assert!(md.contains("<summary><strong>Counter-Strike 2</strong></summary>"));
         assert!(md.contains("**Launch Options:** `-novid -freq 240 +exec autoexec`"));
-        assert!(md.contains("**Sensitivity & Mouse**"));
+        assert!(md.contains("<summary>Sensitivity &amp; Mouse</summary>"));
         assert!(md.contains("| Sensitivity | `1.45` |"));
-        assert!(md.contains("**Crosshair & Viewmodel**"));
+        assert!(md.contains("<summary>Crosshair &amp; Viewmodel</summary>"));
         assert!(md.contains("| Viewmodel FOV | `68` |"));
-        assert!(md.contains("**Graphics & Video**"));
+        assert!(md.contains("<summary>Graphics &amp; Video</summary>"));
         assert!(md.contains("| Resolution | `1280×960` |"));
         assert!(md.contains("| NVIDIA Reflex | `Enabled + Boost` |"));
         assert!(md.contains("| Anti-Aliasing | `4x MSAA` |"));
-        assert!(md.contains("**Keyboard & Binds**"));
+        assert!(md.contains("<summary>Keyboard &amp; Binds</summary>"));
         assert!(md.contains("| Jump | `MWHEELDOWN, SPACE` |"));
         assert!(md.contains("| Crouch | `CTRL` |"));
-        assert!(md.contains("#### Valorant"));
+        assert!(md.contains("<summary><strong>Valorant</strong></summary>"));
         assert!(md.contains("| Resolution | `1920×1080` |"));
         assert!(md.contains("| VSync | `Off` |"));
         assert!(md.contains("| FPS Limit | `Unlimited` |"));
