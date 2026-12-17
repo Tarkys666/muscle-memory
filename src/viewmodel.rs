@@ -734,6 +734,11 @@ impl AppViewModel {
                     self.push_profile(local_prof);
                 }
 
+                // Mevcut profillerle vault README tablolarını güncel tut (değişmediyse API PUT atmaz)
+                if pushed_cnt == 0 && !self.profiles.is_empty() {
+                    self.sync_vault_readme();
+                }
+
                 fx.push(UiEffect::PushState);
                 if downloaded > 0 {
                     logger::info(&format!("{source}: {downloaded} yeni profil indirildi."));
@@ -1013,6 +1018,21 @@ impl AppViewModel {
                     let _ = proxy.send_event(AppEvent::Bg(BgMessage::Toast(e)));
                 }
             }
+        });
+    }
+
+    fn sync_vault_readme(&self) {
+        let Some(token) = github::load_token() else {
+            return;
+        };
+        let Some(owner) = self.config.github_username.clone() else {
+            return;
+        };
+        let repo = self.config.github_repo_name.clone();
+        let all_profiles = self.profiles.clone();
+
+        std::thread::spawn(move || {
+            let _ = github::update_vault_readme(&token, &owner, &repo, &all_profiles);
         });
     }
 

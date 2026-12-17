@@ -438,7 +438,7 @@ function renderGitHubOverlay() {
         <span class="gh-repo-badge">${visBadge}</span>
       </div>
       <div class="overlay-actions" style="justify-content:space-between; margin-top:12px;">
-        <button class="btn btn-quiet" onclick="send({cmd:'logout_github'})">${escapeHtml(t("gh_logout"))}</button>
+        <button class="btn btn-danger" onclick="send({cmd:'logout_github'})">${escapeHtml(t("gh_logout"))}</button>
         <div style="display:flex; gap:8px;">
           <button class="btn" onclick="send({cmd:'toggle_visibility'})">${escapeHtml(visAction)}</button>
           <button class="btn btn-primary" onclick="closeOverlays()">${escapeHtml(t("btn_close"))}</button>

@@ -256,7 +256,6 @@ pub fn ensure_repo(
             .json()
             .map_err(|e| format!("Repo bilgisi okunamadı: {e}"))?;
         let _ = info.name;
-        let _ = ensure_vault_readme(token, owner, repo_name);
         return Ok(info.private);
     }
 
@@ -281,7 +280,7 @@ pub fn ensure_repo(
         return Err(format!("Repo oluşturma hatası ({status}): {text}"));
     }
 
-    let _ = ensure_vault_readme(token, owner, repo_name);
+    let _ = update_vault_readme(token, owner, repo_name, &[]);
     Ok(is_private)
 }
 
@@ -635,10 +634,6 @@ pub fn update_vault_readme(
         .send();
 
     Ok(())
-}
-
-fn ensure_vault_readme(token: &str, owner: &str, repo_name: &str) -> Result<(), String> {
-    update_vault_readme(token, owner, repo_name, &[])
 }
 
 /// Tek tıkla Private <-> Public geçişi yapar.
