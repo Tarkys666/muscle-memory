@@ -291,7 +291,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
     out.push_str(AUTO_README_MARKER);
     out.push('\n');
     out.push_str(
-        "<p align=\"left\"><img src=\"https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/assets/logo.png\" width=\"48\" alt=\"Muscle Memory\" /></p>\n\n",
+        "<p align=\"left\"><img src=\"https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/assets/logo-vault.png\" width=\"48\" alt=\"Muscle Memory Vault\" /></p>\n\n",
     );
     out.push_str(&format!("# Muscle Memory Vault — @{owner}\n\n"));
     out.push_str(
