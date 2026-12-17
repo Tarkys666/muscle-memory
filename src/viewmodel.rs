@@ -99,6 +99,7 @@ pub struct UiStateDto {
     pub preferred_steam_id3: Option<String>,
     pub apply_to_all_steam_users: bool,
     pub language: String,
+    pub app_version: &'static str,
     pub available_update: Option<UpdateInfo>,
     pub profiles: Vec<UiProfileDto>,
 }
@@ -351,6 +352,7 @@ impl AppViewModel {
             preferred_steam_id3: self.config.preferred_steam_id3.clone(),
             apply_to_all_steam_users: self.config.apply_to_all_steam_users,
             language: self.config.language.clone(),
+            app_version: updater::CURRENT_VERSION,
             available_update: self.available_update.clone(),
             profiles,
         }

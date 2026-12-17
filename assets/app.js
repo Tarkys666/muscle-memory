@@ -108,6 +108,11 @@ window.__onState = function(next) {
 function render() {
   if (!state) return;
 
+  const verEl = document.getElementById("appVersion");
+  if (verEl && state.app_version) {
+    verEl.textContent = `v${state.app_version}`;
+  }
+
   const repoFooter = document.getElementById("repoFooterLink");
   if (repoFooter) {
     if (state.has_token && state.github_username) {
