@@ -371,6 +371,39 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
                 html_escape(&p.name)
             ));
 
+            // 0. PC Specs (salt-okunur donanım özeti)
+            if let Some(ref specs) = p.hardware_specs
+                && !specs.is_empty()
+            {
+                out.push_str("<details>\n<summary><strong>PC Specs</strong></summary>\n\n");
+                out.push_str("| Component | Model |\n|---|---|\n");
+                if let Some(ref cpu) = specs.cpu {
+                    out.push_str(&format!("| CPU | {} |\n", md_escape(cpu)));
+                }
+                if !specs.gpus.is_empty() {
+                    out.push_str(&format!("| GPU | {} |\n", md_escape(&specs.gpus.join(", "))));
+                }
+                if let Some(ram) = specs.ram_gb {
+                    out.push_str(&format!("| RAM | {ram} GB |\n"));
+                }
+                if !specs.monitors.is_empty() {
+                    out.push_str(&format!(
+                        "| Monitor | {} |\n",
+                        md_escape(&specs.monitors.join(", "))
+                    ));
+                }
+                if !specs.storage.is_empty() {
+                    out.push_str(&format!(
+                        "| Storage | {} |\n",
+                        md_escape(&specs.storage.join(", "))
+                    ));
+                }
+                if let Some(ref mb) = specs.motherboard {
+                    out.push_str(&format!("| Motherboard | {} |\n", md_escape(mb)));
+                }
+                out.push_str("\n</details>\n\n");
+            }
+
             // 1. Input & Display
             out.push_str("<details>\n<summary><strong>Input, Display &amp; Power</strong></summary>\n\n");
             out.push_str("| Setting | Value |\n|---|---|\n");
@@ -1342,6 +1375,14 @@ mod tests {
                 polling_rate_hz: Some(1000),
                 note: String::new(),
             }),
+            hardware_specs: Some(crate::models::HardwareSpecs {
+                cpu: Some("AMD Ryzen 5 7600X3D".into()),
+                gpus: vec!["NVIDIA GeForce RTX 4060".into()],
+                ram_gb: Some(32),
+                motherboard: Some("Gigabyte B650M DS3H".into()),
+                storage: vec!["Samsung SSD 980 PRO 500GB".into()],
+                monitors: vec!["KG241Q P".into()],
+            }),
             mouse: Some(crate::models::MouseSettings {
                 speed: 10,
                 enhance_pointer_precision: false,
@@ -1373,6 +1414,12 @@ mod tests {
         assert!(md.contains("400 DPI"));
         assert!(md.contains("10/20"));
         assert!(md.contains("1440×1080 @ 144Hz"));
+        assert!(md.contains("<summary><strong>PC Specs</strong></summary>"));
+        assert!(md.contains("AMD Ryzen 5 7600X3D"));
+        assert!(md.contains("NVIDIA GeForce RTX 4060"));
+        assert!(md.contains("32 GB"));
+        assert!(md.contains("Samsung SSD 980 PRO 500GB"));
+        assert!(md.contains("KG241Q P"));
         assert!(md.contains(&format!("`v{}`", crate::updater::CURRENT_VERSION)));
         assert!(md.contains("<details open>"));
     }
@@ -1385,6 +1432,7 @@ mod tests {
             updated_at: "2026-12-18T00:00:00Z".into(),
             schema_version: 2,
             hardware_note: None,
+            hardware_specs: None,
             mouse: None,
             keyboard: None,
             display: None,

@@ -1200,6 +1200,7 @@ fn empty_profile(name: &str) -> ProfileData {
         updated_at: String::new(),
         schema_version: ProfileData::current_schema_version(),
         hardware_note: None,
+        hardware_specs: None,
         mouse: None,
         keyboard: None,
         display: None,

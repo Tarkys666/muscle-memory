@@ -152,6 +152,10 @@ pub fn mix_profiles(
             .mouse
             .and_then(|i| profiles.get(i))
             .and_then(|p| p.hardware_note.clone()),
+        hardware_specs: sources
+            .mouse
+            .and_then(|i| profiles.get(i))
+            .and_then(|p| p.hardware_specs.clone()),
         mouse,
         keyboard,
         display,
@@ -479,6 +483,7 @@ mod tests {
             updated_at: Utc::now().to_rfc3339(),
             schema_version: 2,
             hardware_note: None,
+            hardware_specs: None,
             mouse: Some(MouseSettings {
                 speed: 10,
                 enhance_pointer_precision: false,
@@ -526,6 +531,7 @@ mod tests {
             updated_at: Utc::now().to_rfc3339(),
             schema_version: 2,
             hardware_note: None,
+            hardware_specs: None,
             mouse: Some(MouseSettings {
                 speed: 10,
                 enhance_pointer_precision: false,
@@ -585,6 +591,7 @@ mod tests {
             updated_at: Utc::now().to_rfc3339(),
             schema_version: 2,
             hardware_note: None,
+            hardware_specs: None,
             mouse: None,
             keyboard: None,
             display: None,
@@ -631,6 +638,7 @@ mod tests {
             updated_at: Utc::now().to_rfc3339(),
             schema_version: 2,
             hardware_note: None,
+            hardware_specs: None,
             mouse: None,
             keyboard: None,
             display: None,
@@ -684,6 +692,7 @@ mod tests {
                 updated_at: Utc::now().to_rfc3339(),
                 schema_version: 2,
                 hardware_note: None,
+            hardware_specs: None,
                 mouse: Some(MouseSettings {
                     speed: 1 + (i % 20),
                     enhance_pointer_precision: false,

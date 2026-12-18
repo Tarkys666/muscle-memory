@@ -3,6 +3,7 @@ pub mod audio;
 pub mod display;
 pub mod game_configs;
 pub mod gaming_latency;
+pub mod hardware;
 pub mod keyboard;
 pub mod mouse;
 pub mod network;
@@ -104,6 +105,7 @@ pub fn capture_current_system(
     };
 
     let hw = hardware_note.filter(|h| !h.is_empty());
+    let hardware_specs = hardware::read_hardware_specs();
 
     Ok(ProfileData {
         name: name.to_string(),
@@ -111,6 +113,7 @@ pub fn capture_current_system(
         updated_at: Utc::now().to_rfc3339(),
         schema_version: ProfileData::current_schema_version(),
         hardware_note: hw,
+        hardware_specs,
         mouse,
         keyboard,
         display,

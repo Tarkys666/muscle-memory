@@ -30,6 +30,7 @@ fn sample_full_profile(variant: bool) -> ProfileData {
         updated_at: "2026-12-14T12:00:00Z".into(),
         schema_version: 2,
         hardware_note: None,
+        hardware_specs: None,
         mouse: Some(MouseSettings {
             speed: if variant { 12 } else { 10 },
             enhance_pointer_precision: variant,

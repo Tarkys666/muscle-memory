@@ -247,6 +247,34 @@ impl HardwareNote {
     }
 }
 
+/// Salt-okunur PC donanım özeti (yalnızca model adları — seri no / MAC / hostname içermez).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct HardwareSpecs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gpus: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ram_gb: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub motherboard: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub storage: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub monitors: Vec<String>,
+}
+
+impl HardwareSpecs {
+    pub fn is_empty(&self) -> bool {
+        self.cpu.is_none()
+            && self.gpus.is_empty()
+            && self.ram_gb.is_none()
+            && self.motherboard.is_none()
+            && self.storage.is_empty()
+            && self.monitors.is_empty()
+    }
+}
+
 /// Bir profilin içerdiği tüm Windows kas hafızası ayarları.
 /// Gizlilik gereği PC adı, Windows kullanıcı adı veya yerel yol tutulmaz.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -258,6 +286,8 @@ pub struct ProfileData {
     pub schema_version: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hardware_note: Option<HardwareNote>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hardware_specs: Option<HardwareSpecs>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mouse: Option<MouseSettings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
