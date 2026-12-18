@@ -29,11 +29,11 @@ Built for **Counter-Strike 2 (CS2), Valorant, Rust, Apex Legends, and Escape fro
 
 **Quick Run (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/muscle-memory-app/muscle-memory/main/install.ps1 | iex
 ```
 
 **Or Portable EXE:**
-1. Download **`muscle-memory.exe`** from [GitHub Releases](https://github.com/Tarkys666/muscle-memory/releases/latest) — single portable executable, no installer required.
+1. Download **`muscle-memory.exe`** from [GitHub Releases](https://github.com/muscle-memory-app/muscle-memory/releases/latest) — single portable executable, no installer required.
 2. Open the app and sign in with **GitHub** (auto-sync across PCs) or continue in **Guest Mode** (local / USB).
 3. Capture your current setup as a profile, or pick any saved profile and click **Apply**.
 

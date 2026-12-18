@@ -2,7 +2,7 @@
 
 $dir = Join-Path $env:LOCALAPPDATA "MuscleMemory"
 $exe = Join-Path $dir "muscle-memory.exe"
-$url = "https://github.com/Tarkys666/muscle-memory/releases/latest/download/muscle-memory.exe"
+$url = "https://github.com/muscle-memory-app/muscle-memory/releases/latest/download/muscle-memory.exe"
 
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
 Write-Host "Downloading Muscle Memory..." -ForegroundColor White

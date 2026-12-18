@@ -9,7 +9,7 @@ use std::process::Command;
 use std::time::Duration;
 
 const APP_USER_AGENT: &str = "MuscleMemory-App/0.1";
-const REPO_OWNER: &str = "Tarkys666";
+const REPO_OWNER: &str = "muscle-memory-app";
 const REPO_NAME: &str = "muscle-memory";
 const ASSET_EXE_NAME: &str = "muscle-memory.exe";
 const ASSET_SHA_NAME: &str = "SHA256SUMS.txt";
@@ -298,16 +298,16 @@ mod tests {
     #[test]
     fn trusted_release_url_blocks_spoofed_domains() {
         assert!(is_trusted_release_url(
-            "https://github.com/Tarkys666/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
+            "https://github.com/muscle-memory-app/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
         ));
         assert!(!is_trusted_release_url(
-            "https://evil.com/Tarkys666/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
+            "https://evil.com/muscle-memory-app/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
         ));
         assert!(!is_trusted_release_url(
             "https://github.com/OtherUser/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
         ));
         assert!(!is_trusted_release_url(
-            "http://github.com/Tarkys666/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
+            "http://github.com/muscle-memory-app/muscle-memory/releases/download/v0.2.0/muscle-memory.exe"
         ));
     }
 

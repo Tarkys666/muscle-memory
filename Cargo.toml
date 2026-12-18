@@ -1,10 +1,10 @@
 [package]
 name = "muscle-memory"
-version = "0.1.9"
+version = "0.1.10"
 edition = "2024"
 description = "Open-source Rust tool for esports players to back up, diff, and sync Windows muscle-memory settings via GitHub"
 license = "GPL-3.0-only"
-repository = "https://github.com/Tarkys666/muscle-memory"
+repository = "https://github.com/muscle-memory-app/muscle-memory"
 
 [dependencies]
 tao = "0.33"

@@ -291,11 +291,11 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
     out.push_str(AUTO_README_MARKER);
     out.push('\n');
     out.push_str(
-        "<p align=\"left\"><img src=\"https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/assets/logo-vault.png\" width=\"48\" alt=\"Muscle Memory Vault\" /></p>\n\n",
+        "<p align=\"left\"><img src=\"https://raw.githubusercontent.com/muscle-memory-app/muscle-memory/main/assets/logo-vault.png\" width=\"48\" alt=\"Muscle Memory Vault\" /></p>\n\n",
     );
     out.push_str(&format!("# Muscle Memory Vault — @{owner}\n\n"));
     out.push_str(&format!(
-        "Competitive Windows, NVIDIA, Services & Game CFG settings synced automatically with **[Muscle Memory](https://github.com/Tarkys666/muscle-memory)** `v{}`.\n\n",
+        "Competitive Windows, NVIDIA, Services & Game CFG settings synced automatically with **[Muscle Memory](https://github.com/muscle-memory-app/muscle-memory)** `v{}`.\n\n",
         crate::updater::CURRENT_VERSION
     ));
 
@@ -566,7 +566,7 @@ fn build_vault_readme(owner: &str, profiles: &[ProfileData]) -> String {
     out.push_str("---\n\n");
     out.push_str(
         "**Back up & sync your own esports setup in one click (Open Source · GPLv3):**\n\
-[Download Muscle Memory](https://github.com/Tarkys666/muscle-memory) · Quick run: `irm https://raw.githubusercontent.com/Tarkys666/muscle-memory/main/install.ps1 | iex`\n",
+[Download Muscle Memory](https://github.com/muscle-memory-app/muscle-memory) · Quick run: `irm https://raw.githubusercontent.com/muscle-memory-app/muscle-memory/main/install.ps1 | iex`\n",
     );
     out
 }
@@ -958,7 +958,10 @@ fn should_replace_default_readme(existing: &str, repo_name: &str) -> bool {
     if trimmed.is_empty() {
         return true;
     }
-    if trimmed.contains(AUTO_README_MARKER) || trimmed.contains("Tarkys666/muscle-memory") {
+    if trimmed.contains(AUTO_README_MARKER)
+        || trimmed.contains("Tarkys666/muscle-memory")
+        || trimmed.contains("muscle-memory-app/muscle-memory")
+    {
         return true;
     }
     // Yalnızca GitHub'ın otomatik oluşturduğu kısa varsayılan README ise güncelle
@@ -1317,7 +1320,7 @@ mod tests {
         assert!(should_replace_default_readme(default_gh, "muscle-memory-vault"));
 
         let generated = build_vault_readme("Tarkys666", &[]);
-        assert!(generated.contains("https://github.com/Tarkys666/muscle-memory"));
+        assert!(generated.contains("https://github.com/muscle-memory-app/muscle-memory"));
         assert!(generated.contains(AUTO_README_MARKER));
         // Auto-generated README güncellenebilir olmalı
         assert!(should_replace_default_readme(&generated, "muscle-memory-vault"));
